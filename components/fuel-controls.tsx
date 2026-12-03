@@ -14,9 +14,9 @@ export function FuelLevelPicker({ value, onChange, emptyHint = "選ばずに返�
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-xs font-bold text-slate-600">ガソリン残量（おおよそで構いません）</legend>
-      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-6">
-        <div className="relative h-[88px]">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[43px] h-0.5 bg-slate-400" />
+      <div className="rounded-xl border border-slate-200 bg-slate-50/60 px-6 sm:px-8">
+        <div className="relative h-32">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[53px] z-10 h-0.5 bg-slate-400" />
           {FUEL_LEVELS_DESCENDING.map((level) => {
             const eighths = fuelLevelEighths(level);
             const intermediate = eighths % 2 !== 0;
@@ -31,15 +31,16 @@ export function FuelLevelPicker({ value, onChange, emptyHint = "選ばずに返�
                 onClick={() => onChange(level)}
                 style={{ left: `${(8 - eighths) * 12.5}%` }}
                 className={cn(
-                  "absolute flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-lg text-sm font-bold focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-700",
-                  intermediate ? "top-11 pt-2" : "top-0 pb-2",
-                  selected ? { empty: "bg-red-100 text-red-800", low: "bg-amber-100 text-amber-900", normal: "bg-cyan-100 text-cyan-900" }[fuelTone(level)] : "text-slate-700 hover:bg-slate-200",
+                  "absolute flex h-14 w-[clamp(2.75rem,calc(25%-4px),3.5rem)] -translate-x-1/2 touch-manipulation items-center justify-center rounded-lg border-2 text-base font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700",
+                  intermediate ? "top-16 pt-3" : "top-1 pb-2",
+                  selected ? { empty: "border-red-700 bg-red-100 text-red-900", low: "border-amber-700 bg-amber-100 text-amber-950", normal: "border-blue-700 bg-blue-100 text-blue-950" }[fuelTone(level)] : "border-slate-300 bg-white text-slate-800 hover:bg-slate-100 active:bg-slate-200",
                 )}
               >
                 <span>{label}</span>
+                {intermediate ? <span aria-hidden className="pointer-events-none absolute -top-3 h-4 w-px bg-slate-400" /> : null}
                 <span aria-hidden className={cn(
-                  "pointer-events-none absolute border-2 border-current",
-                  intermediate ? "-top-[5px] z-10 size-2.5 rounded-full" : "-bottom-1.5 z-10 h-3 w-1.5 rounded-sm",
+                  "pointer-events-none absolute z-20 border-2 border-current",
+                  intermediate ? "top-1 size-3.5 rounded-full" : "bottom-0 h-3 w-2 rounded-sm",
                   selected || !intermediate ? "bg-current" : "bg-white",
                 )} />
               </button>
@@ -47,7 +48,7 @@ export function FuelLevelPicker({ value, onChange, emptyHint = "選ばずに返�
           })}
         </div>
       </div>
-      <output aria-live="polite" className="mt-1.5 block text-xs text-slate-600">
+      <output aria-live="polite" className="mt-1.5 block text-sm text-slate-700">
         {value === null ? emptyHint : `選択中のガソリン残量 ${formatFuelLevel(value)}`}
       </output>
     </fieldset>
