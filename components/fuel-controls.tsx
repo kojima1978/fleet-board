@@ -38,15 +38,16 @@ export function FuelLevelPicker({ value, onChange, emptyHint = "選ばずに返�
                 onClick={() => onChange(level)}
                 style={{ left: `${(8 - eighths) * 12.5}%` }}
                 className={cn(
-                  "absolute flex h-14 w-[clamp(2.75rem,calc(25%-4px),3.5rem)] -translate-x-1/2 touch-manipulation items-center justify-center rounded-lg pt-3 text-base font-bold tabular-nums transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700",
-                  intermediate ? "bottom-2" : "top-2",
+                  "absolute flex h-14 w-[clamp(2.75rem,calc(25%-4px),3.5rem)] -translate-x-1/2 touch-manipulation items-center justify-center rounded-lg text-base font-bold tabular-nums transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700",
+                  intermediate ? "bottom-2 pt-5" : "top-2 pb-5",
                   selected ? { empty: "text-rose-800", low: "text-amber-800", normal: "text-blue-800" }[fuelTone(level)] : "text-slate-600",
                 )}
               >
                 <span className={cn("grid size-9 place-items-center rounded-full border-2", selected ? "border-current" : "border-transparent")}>{label}</span>
-                <span aria-hidden className={cn("pointer-events-none absolute w-px bg-slate-300", intermediate ? "-top-2.5 h-4" : "-bottom-2.5 h-3")} />
+                <span aria-hidden className={cn("pointer-events-none absolute h-4 w-px bg-slate-300", intermediate ? "-top-2.5" : "-bottom-2.5")} />
                 <span aria-hidden className={cn(
-                  "pointer-events-none absolute top-1 size-3.5 rounded-full border-2 border-current",
+                  "pointer-events-none absolute size-3.5 rounded-full border-2 border-current",
+                  intermediate ? "top-1" : "bottom-1",
                   selected ? "bg-current" : "bg-white",
                 )} />
               </button>
