@@ -98,9 +98,11 @@ export const parkingSpotClass = (spot: ParkingSpot, offSite = false) => {
   const holding = spot.role === "HOLDING";
   // 以前の仕様で区画を持ったまま外出した車両は区画にいないため、破線で示す。
   if (offSite) return "border-[3px] border-dashed border-amber-400 bg-amber-50/70";
+  // 残量を表示する区画では、液面より上に白い背景を見せる。
+  const fuelBackground = spot.vehicle?.fuelLevel != null ? "bg-white" : null;
   // 一時区画も駐車中は通常区画と同じ実線にし、破線は空き区画と実在しない仮置きだけに残す。
-  if (spot.vehicle?.status === "MAINTENANCE") return cn("border-slate-400 bg-slate-100", holding && "border-[3px] border-dashed");
-  if (spot.vehicle) return cn("border-blue-400 bg-blue-50", holding && "border-[3px] border-dashed");
+  if (spot.vehicle?.status === "MAINTENANCE") return cn("border-slate-400", fuelBackground ?? "bg-slate-100", holding && "border-[3px] border-dashed");
+  if (spot.vehicle) return cn("border-blue-400", fuelBackground ?? "bg-blue-50", holding && "border-[3px] border-dashed");
   // 空き区画は背景の不透明度だけ20ポイント下げる。文字・枠線・返却先の緑色強調は維持する。
   return isDashedSpot(spot) ? "border-[3px] border-dashed border-slate-300/70 bg-slate-50/50" : "border-slate-300 bg-white/70";
 };
