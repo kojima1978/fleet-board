@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { FUEL_LEVEL_LABELS } from "./fuel-level";
+import { FUEL_LEVELS_DESCENDING, formatFuelLevel, needsReturnFuelReminder, needsStartFuelReminder } from "./fuel-level";
 
 export const FUEL_NOTICE_AUDIO_MAX_BYTES = 2 * 1024 * 1024;
-export const FUEL_NOTICE_LEVELS = [4, 3, 2, 1, 0] as const;
+export const FUEL_NOTICE_LEVELS = FUEL_LEVELS_DESCENDING;
 export type FuelNoticeLevel = (typeof FUEL_NOTICE_LEVELS)[number];
 export const isFuelNoticeLevel = (value: number): value is FuelNoticeLevel => FUEL_NOTICE_LEVELS.some((level) => level === value);
-export const fuelNoticeLevel = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+export const fuelNoticeLevel = z.literal(FUEL_NOTICE_LEVELS);
 export const fuelNoticeMessage = z.string().trim().min(1).max(500);
 export const FUEL_NOTICE_DISPLAY_MODES = ["NONE", "MESSAGE", "EMPHASIZED", "MODAL"] as const;
 export const fuelNoticeDisplayMode = z.enum(FUEL_NOTICE_DISPLAY_MODES);
@@ -18,13 +18,13 @@ export type FuelReturnNotice = { phase: FuelNoticePhase; level: FuelNoticeLevel;
 export const defaultFuelReturnNotice = (level: FuelNoticeLevel, phase: FuelNoticePhase = "RETURN"): FuelReturnNotice => ({
   phase,
   level,
-  displayMode: phase === "START" ? level <= 1 ? "EMPHASIZED" : level === 2 ? "MESSAGE" : "NONE" : level <= 1 ? "MODAL" : "NONE",
-  enabled: phase === "START" ? level <= 2 : level <= 1,
-  animated: phase === "RETURN" || level <= 1,
+  displayMode: phase === "START" ? needsReturnFuelReminder(level) ? "EMPHASIZED" : needsStartFuelReminder(level) ? "MESSAGE" : "NONE" : needsReturnFuelReminder(level) ? "MODAL" : "NONE",
+  enabled: phase === "START" ? needsStartFuelReminder(level) : needsReturnFuelReminder(level),
+  animated: phase === "RETURN" || needsReturnFuelReminder(level),
   audioEnabled: phase === "RETURN",
   parkingAnimationEnabled: phase === "RETURN" && level === 4,
   parkingAnimationRefueledOnly: true,
-  message: phase === "START" ? level === 0 ? "ガソリンがほとんどありません。可能な範囲で給油をお願いします。" : level <= 2 ? `ガソリン残量は${FUEL_LEVEL_LABELS[level]}です。可能な範囲で給油をお願いします。` : `ガソリン残量は${FUEL_LEVEL_LABELS[level]}です。` : level === 0 ? "ガソリンがほとんどありません。次回から、可能な範囲で給油してから返却をお願いします。" : level === 1 ? "ガソリン残量が1/2未満です。次回から、可能な範囲で給油してから返却をお願いします。" : `ガソリン残量は${FUEL_LEVEL_LABELS[level]}です。`,
+  message: phase === "START" ? level === 0 ? "ガソリンがほとんどありません。可能な範囲で給油をお願いします。" : needsStartFuelReminder(level) ? `ガソリン残量は${formatFuelLevel(level)}です。可能な範囲で給油をお願いします。` : `ガソリン残量は${formatFuelLevel(level)}です。` : level === 0 ? "ガソリンがほとんどありません。次回から、可能な範囲で給油してから返却をお願いします。" : needsReturnFuelReminder(level) ? "ガソリン残量が1/2未満です。次回から、可能な範囲で給油してから返却をお願いします。" : `ガソリン残量は${formatFuelLevel(level)}です。`,
   version: 0,
   audioName: null,
   audioUrl: null,

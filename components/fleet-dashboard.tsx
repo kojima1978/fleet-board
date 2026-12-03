@@ -18,7 +18,7 @@ import { blockingFrontSpots, canUseSpot, formatSpotLabel, isCustomerSpot, isDash
 import { ParkingSpotNotice } from "./customer-spot-notice";
 import { FrontSpotNotice } from "./front-spot-notice";
 import { RESERVATION_GRACE_MINUTES } from "@/lib/reservations";
-import { FUEL_LEVEL_MAX, formatFuelLevel, fuelTone, needsReturnFuelReminder } from "@/lib/fuel-level";
+import { formatFuelLevel, fuelLevelEighths, fuelTone, needsReturnFuelReminder } from "@/lib/fuel-level";
 import { scannerBridgeStatusText, useNfcBridge, useNfcBridgeHealth, useQrBridgeHealth, useScannerBridge, type NfcBridgeStatus, type ScannerEvent } from "@/lib/use-nfc-bridge";
 import { useKioskIdle, useKioskUserTimeout } from "@/lib/use-kiosk-idle";
 import { playNfcSound, prepareOperationSound } from "@/lib/nfc-sound";
@@ -1798,7 +1798,7 @@ export function VehicleMapIcon({ vehicle, className }: { vehicle: Pick<Vehicle, 
   // 区画の背景やガソリンの液面の色に車の色が左右されないよう、アイコンの後ろに白い丸い台を敷く。
   return <span className="grid shrink-0 place-items-center rounded-full bg-white p-0.5 ring-1 ring-slate-300"><CarFront className={cn(className, vehicle.isKei && "scale-80")} style={vehicleIconStyle(vehicle.color)} /></span>;
 }
-const fuelFillHeight = (level: number) => `${Math.max(6, level * 25)}%`;
+const fuelFillHeight = (level: number) => `${Math.max(6, fuelLevelEighths(level) * 12.5)}%`;
 // 残量が変わった車両だけ、少しの間タイルの液面を波打たせる。初回表示では揺らさない。
 function useFuelChangeWave(request: FuelWaveRequest | null) {
   const [wavingVehicleIds, setWavingVehicleIds] = useState<string[]>([]);
@@ -1814,7 +1814,7 @@ function useFuelChangeWave(request: FuelWaveRequest | null) {
 }
 // 満タン以外の液面は、上端を小さくゆっくり波打たせ続ける。給油を記録した直後は大きめの波を優先する。
 export function fuelFillClass(level: number, waving: boolean) {
-  return cn("pointer-events-none absolute inset-x-0 bottom-0 rounded-b-[2px] border-t transition-[height] duration-700 ease-out motion-reduce:transition-none", { empty: "border-red-500/80 bg-red-300/70", low: "border-amber-500/80 bg-amber-200/80", normal: "border-cyan-400/80 bg-cyan-200/80" }[fuelTone(level)], waving ? "fuel-wave border-transparent" : level < FUEL_LEVEL_MAX && "fuel-ripple border-transparent");
+  return cn("pointer-events-none absolute inset-x-0 bottom-0 rounded-b-[2px] border-t transition-[height] duration-700 ease-out motion-reduce:transition-none", { empty: "border-red-500/80 bg-red-300/70", low: "border-amber-500/80 bg-amber-200/80", normal: "border-cyan-400/80 bg-cyan-200/80" }[fuelTone(level)], waving ? "fuel-wave border-transparent" : fuelLevelEighths(level) < 8 && "fuel-ripple border-transparent");
 }
 // 区画ごとに波の位置をずらし、全部の区画が同時にそろって動かないようにする（車両IDから0〜3秒の遅れを決める）。
 export function fuelRippleDelay(vehicleId: string) {

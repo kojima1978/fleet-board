@@ -17,7 +17,7 @@ export const parkingAudioSample = (event: ParkingGuidanceEvent): GuidanceAudioSa
   event === "BLOCKED_OUT" || event === "BLOCKED_IN" ? guidanceAudioSamples.parkingBlocked : event === "CUSTOMER_SPOT" ? guidanceAudioSamples.parkingCustomer : null;
 
 export const fuelNoticeAudioSample = (phase: FuelNoticePhase, level: FuelNoticeLevel): GuidanceAudioSample | null =>
-  phase !== "RETURN" ? null : level === 1 ? guidanceAudioSamples.fuelReturnLow : level === 0 ? guidanceAudioSamples.fuelReturnEmpty : null;
+  phase !== "RETURN" ? null : level === 1 || level === 5 ? guidanceAudioSamples.fuelReturnLow : level === 0 ? guidanceAudioSamples.fuelReturnEmpty : null;
 
 // サンプル音声を、利用者がファイルを選んだときと同じ形式（ファイル名とBase64）で読み込む。
 export async function loadGuidanceAudioSample(sample: GuidanceAudioSample) {

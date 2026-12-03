@@ -4,15 +4,17 @@ import { defaultFuelReturnNotice } from "../lib/fuel-return-notice";
 import { defaultFuelThankYouSetting, wasRefueled } from "../lib/fuel-thank-you";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FuelLevelLabel, FuelReminder, FuelThankYouPopup } from "../components/fleet-dashboard";
-import { FUEL_LEVEL_LABELS, fuelTone, needsReturnFuelReminder, needsStartFuelReminder } from "../lib/fuel-level";
+import { FUEL_LEVEL_LABELS, fuelLevelEighths, fuelTone, needsReturnFuelReminder, needsStartFuelReminder } from "../lib/fuel-level";
 import { FuelLevelPicker } from "../components/fuel-controls";
 
-// 残量Eだけを赤、1/4を黄色にする。
-assert.deepEqual(FUEL_LEVEL_LABELS.map((_, level) => fuelTone(level)), ["empty", "low", "normal", "normal", "normal"], "Eは赤、1/4は黄色、1/2以上は通常の色にする");
+assert.deepEqual(FUEL_LEVEL_LABELS.map((_, level) => fuelTone(level)), ["empty", "low", "normal", "normal", "normal", "low", "normal"]);
 const picker = renderToStaticMarkup(<FuelLevelPicker value={null} onChange={() => {}} />);
-assert.equal((picker.match(/bg-red-300/g) ?? []).length, 1, "残量の目盛りはEだけを赤にする");
-assert.equal((picker.match(/bg-amber-200\/80/g) ?? []).length, 1, "残量の目盛りは1/4だけを黄色にする");
-assert.equal((picker.match(/bg-cyan-200\/80/g) ?? []).length, 3, "残量の目盛りは1/2以上を配置図と同じ水色にする");
+assert.deepEqual(Array.from(picker.matchAll(/aria-label="ガソリン残量 ([^"]+)"/g), ([, label]) => label), ["F", "3/4", "1/2", "3/8", "1/4", "1/8", "E"]);
+assert.equal((picker.match(/-bottom-1\.5/g) ?? []).length, 5, "主要目盛りは5つ表示する");
+assert.equal((picker.match(/-top-\[5px\]/g) ?? []).length, 2, "中間目盛りは2つ表示する");
+assert.match(renderToStaticMarkup(<FuelLevelPicker value={6} onChange={() => {}} />), /選択中のガソリン残量 3\/8/);
+assert.equal(fuelLevelEighths(5), 1);
+assert.equal(fuelLevelEighths(6), 3);
 
 FUEL_LEVEL_LABELS.forEach((label, level) => {
   const compact = renderToStaticMarkup(<FuelLevelLabel level={level} compact />);
@@ -22,10 +24,10 @@ FUEL_LEVEL_LABELS.forEach((label, level) => {
   assert.doesNotMatch(compact, /<br/);
 });
 
-for (const level of [0, 1, 2]) assert.equal(needsStartFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象`);
+for (const level of [0, 1, 2, 5, 6]) assert.equal(needsStartFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象`);
 for (const level of [3, 4]) assert.equal(needsStartFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象外`);
-for (const level of [0, 1]) assert.equal(needsReturnFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象`);
-for (const level of [2, 3, 4]) assert.equal(needsReturnFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象外`);
+for (const level of [0, 1, 5]) assert.equal(needsReturnFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象`);
+for (const level of [2, 3, 4, 6]) assert.equal(needsReturnFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象外`);
 assert.equal(needsStartFuelReminder(null), false, "残量未登録では利用開始時の給油案内を断定しない");
 assert.equal(needsReturnFuelReminder(null), false, "残量未登録では返却時の給油案内を断定しない");
 
@@ -42,7 +44,7 @@ assert.doesNotMatch(returnReminder, /1\/2以下/);
 assert.match(returnReminder, /次回から、可能な範囲で給油してから返却をお願いします。/);
 assert.doesNotMatch(returnReminder, /利用中の給油/);
 assert.match(returnReminder, /fuel-reminder-attention/, "返却時も給油案内を短く強調する");
-console.log("Fuel label tests passed: compact/detail labels, all five levels and no-wrap fractions");
+console.log("Fuel label tests passed: compact/detail labels, seven levels and no-wrap fractions");
 const notice = { ...defaultFuelReturnNotice(1), audioUrl: "/api/settings/fuel-return/1/audio?v=1" };
 assert.deepEqual([4, 3, 2, 1, 0].map((level) => defaultFuelReturnNotice(level as 0 | 1 | 2 | 3 | 4).enabled), [false, false, false, true, true], "初期設定は1/4以下だけ案内する");
 assert.deepEqual([4, 3, 2, 1, 0].map((level) => defaultFuelReturnNotice(level as 0 | 1 | 2 | 3 | 4).displayMode), ["NONE", "NONE", "NONE", "MODAL", "MODAL"], "初期設定は1/4以下だけポップ表示する");
@@ -51,6 +53,11 @@ assert.ok([4, 3, 2, 1, 0].every((level) => !defaultFuelReturnNotice(level as 0 |
 assert.equal(defaultFuelThankYouSetting().message, "給油ありがとうございます！", "給油時のお礼は分かりやすい初期文面にする");
 assert.equal(wasRefueled(0, 4), true, "Eで出庫してFで返却した場合は給油と判断する");
 assert.equal(wasRefueled(1, 3), true, "満タン以外でも残量が増えれば給油と判断する");
+assert.equal(wasRefueled(5, 1), true, "1/8から1/4なら給油と判断する");
+assert.equal(wasRefueled(2, 6), false, "1/2から3/8なら給油と判断しない");
+assert.equal(defaultFuelReturnNotice(5).displayMode, "MODAL");
+assert.equal(defaultFuelReturnNotice(6).displayMode, "NONE");
+assert.match(defaultFuelReturnNotice(6, "START").message, /3\/8/);
 assert.equal(wasRefueled(4, 4), false, "同じ残量では給油と判断しない");
 assert.equal(wasRefueled(null, 4), false, "出庫時の残量が不明なら給油したと断定しない");
 assert.match(renderToStaticMarkup(<FuelReturnNoticeMessage notice={notice} kiosk={false} />), /fuel-reminder-attention/, "強調ONではアニメーション用クラスを付ける");

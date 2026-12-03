@@ -154,7 +154,7 @@ assert.deepEqual(migrationDefaults, Object.fromEntries(Object.entries(defaultFro
 console.log("Parking appearance tests passed: empty background only, equipment tags in tiles, unchanged borders/occupied/maintenance/off-site, customer spot notice, front spot notice, default front spots");
 
 // 満タン以外の液面は小さく波打ち続け、満タンは平らなまま。給油直後の大きな波が優先される。
-for (const level of [0, 1, 2, 3]) assert.match(fuelFillClass(level, false), /(^| )fuel-ripple( |$)/);
+for (const level of [0, 1, 2, 3, 5, 6]) assert.match(fuelFillClass(level, false), /(^| )fuel-ripple( |$)/);
 assert.doesNotMatch(fuelFillClass(4, false), /fuel-ripple|fuel-wave/);
 assert.match(fuelFillClass(2, true), /(^| )fuel-wave( |$)/);
 assert.doesNotMatch(fuelFillClass(2, true), /fuel-ripple/);
