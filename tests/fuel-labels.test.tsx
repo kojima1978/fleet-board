@@ -11,7 +11,10 @@ assert.deepEqual(FUEL_LEVEL_LABELS.map((_, level) => fuelTone(level)), ["empty",
 const picker = renderToStaticMarkup(<FuelLevelPicker value={null} onChange={() => {}} />);
 assert.deepEqual(Array.from(picker.matchAll(/aria-label="ガソリン残量 ([^"]+)"/g), ([, label]) => label), ["F", "7/8", "3/4", "5/8", "1/2", "3/8", "1/4", "1/8", "E"]);
 assert.equal((picker.match(/top-1 size-3\.5 rounded-full border-2 border-current/g) ?? []).length, 9, "9点とも数字の上に同じ丸い目盛りを表示する");
-assert.match(renderToStaticMarkup(<FuelLevelPicker value={6} onChange={() => {}} />), /選択中のガソリン残量 3\/8/);
+assert.match(picker, /選ばずに返却すると、ガソリン残量は記録されません/);
+const selectedPicker = renderToStaticMarkup(<FuelLevelPicker value={0} onChange={() => {}} />);
+assert.match(selectedPicker, /aria-pressed="true" aria-label="ガソリン残量 E"/);
+assert.doesNotMatch(selectedPicker, /選択中のガソリン残量|選ばずに返却すると/);
 assert.equal(fuelLevelEighths(5), 1);
 assert.equal(fuelLevelEighths(6), 3);
 assert.equal(fuelLevelEighths(7), 5);
