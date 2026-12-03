@@ -9,6 +9,7 @@ export const guidanceAudioSamples = {
   parkingBlocked: { fileName: "parking-blocked-warning.mp3", mime: "audio/mpeg" },
   parkingCustomer: { fileName: "parking-customer-spot.mp3", mime: "audio/mpeg" },
   fuelReturnLow: { fileName: "fuel-return-low-reminder.wav", mime: "audio/wav" },
+  fuelReturnOneEighth: { fileName: "fuel-return-one-eighth-reminder.wav", mime: "audio/wav" },
   fuelReturnEmpty: { fileName: "fuel-return-empty-reminder.mp3", mime: "audio/mpeg" },
   fuelThankYou: { fileName: "fuel-refueled-thank-you.wav", mime: "audio/wav" },
 } satisfies Record<string, GuidanceAudioSample>;
@@ -16,8 +17,15 @@ export const guidanceAudioSamples = {
 export const parkingAudioSample = (event: ParkingGuidanceEvent): GuidanceAudioSample | null =>
   event === "BLOCKED_OUT" || event === "BLOCKED_IN" ? guidanceAudioSamples.parkingBlocked : event === "CUSTOMER_SPOT" ? guidanceAudioSamples.parkingCustomer : null;
 
+const fuelReturnAudioByLevel: Partial<Record<FuelNoticeLevel, GuidanceAudioSample>> = {
+  0: guidanceAudioSamples.fuelReturnEmpty,
+  1: guidanceAudioSamples.fuelReturnLow,
+  5: guidanceAudioSamples.fuelReturnOneEighth,
+  6: guidanceAudioSamples.fuelReturnLow,
+};
+
 export const fuelNoticeAudioSample = (phase: FuelNoticePhase, level: FuelNoticeLevel): GuidanceAudioSample | null =>
-  phase !== "RETURN" ? null : level === 1 || level === 5 ? guidanceAudioSamples.fuelReturnLow : level === 0 ? guidanceAudioSamples.fuelReturnEmpty : null;
+  phase === "RETURN" ? fuelReturnAudioByLevel[level] ?? null : null;
 
 // サンプル音声を、利用者がファイルを選んだときと同じ形式（ファイル名とBase64）で読み込む。
 export async function loadGuidanceAudioSample(sample: GuidanceAudioSample) {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { prisma } from "../../lib/prisma";
 import { GET as settings, POST as save } from "../../app/api/settings/fuel-return/route";
 import { GET as audio } from "../../app/api/settings/fuel-return/[level]/audio/route";
@@ -107,12 +108,23 @@ async function main() {
     assert.equal((await prisma.fuelStartNotice.findUniqueOrThrow({ where: { level: 2 } })).message, "利用開始時の確認テスト");
     await restoreFleetBackup(parseFleetBackup(old));
     assert.equal(await prisma.fuelReturnNotice.count(), 0);
+    assert.equal((await save(request({ ...base, level: 5 }))).status, 200);
+    const customOneEighth = await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "5" }) });
+    assert.equal(customOneEighth.status, 200, "1/8の登録音声を再生用URLから取得できる");
+    assert.deepEqual(Buffer.from(await customOneEighth.arrayBuffer()), wav);
     const resetRequest = (path: string, body?: object, origin = "http://localhost") => new Request(`http://localhost${path}`, { method: "POST", headers: { Origin: origin, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     assert.equal((await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "RETURN" }, "http://evil.invalid"))).status, 403);
     let resetResponse: Response = await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "RETURN" }));
     assert.equal(resetResponse.status, 200);
     let resetData = await resetResponse.json();
     assert.equal(resetData.notices.length, 9); assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 1).audioName, "fuel-return-low-reminder.wav");
+    assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 5).audioName, "fuel-return-one-eighth-reminder.wav");
+    assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 6).displayMode, "NONE");
+    for (const [level, file] of [["5", "fuel-return-one-eighth-reminder.wav"], ["6", "fuel-return-low-reminder.wav"]]) {
+      const bundled = await audio(new Request("http://localhost"), { params: Promise.resolve({ level }) });
+      assert.equal(bundled.status, 200);
+      assert.deepEqual(Buffer.from(await bundled.arrayBuffer()), await readFile(`public/audio/${file}`));
+    }
     resetResponse = await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "START" }));
     assert.equal(resetResponse.status, 200); assert.equal((await resetResponse.json()).notices.length, 9);
     resetResponse = await resetParking(resetRequest("/api/settings/parking-guidance/reset"));

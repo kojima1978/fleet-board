@@ -15,6 +15,12 @@ export type FuelNoticePhase = z.infer<typeof fuelNoticePhase>;
 export const fuelNoticeDisplayModeLabel: Record<FuelNoticeDisplayMode, string> = { NONE: "表示なし", MESSAGE: "メッセージ", EMPHASIZED: "強調表示", MODAL: "ポップ表示" };
 export const fuelNoticeLegacyFlags = (displayMode: FuelNoticeDisplayMode) => ({ enabled: displayMode !== "NONE", animated: displayMode === "EMPHASIZED" || displayMode === "MODAL" });
 export type FuelReturnNotice = { phase: FuelNoticePhase; level: FuelNoticeLevel; displayMode: FuelNoticeDisplayMode; enabled: boolean; animated: boolean; audioEnabled: boolean; parkingAnimationEnabled: boolean; parkingAnimationRefueledOnly: boolean; message: string; version: number; audioName: string | null; audioUrl: string | null };
+const fuelReturnMessages: Partial<Record<FuelNoticeLevel, string>> = {
+  0: "ガソリンありません。次回から、給油してから返却をお願いします。",
+  1: "ガソリン残量が1/2未満です。次回から、可能な範囲で給油してから返却をお願いします。",
+  5: "ガソリンほとんどありません。次回から、給油してから返却をお願いします。",
+  6: "ガソリン残量が1/2未満です。次回から、可能な範囲で給油してから返却をお願いします。",
+};
 export const defaultFuelReturnNotice = (level: FuelNoticeLevel, phase: FuelNoticePhase = "RETURN"): FuelReturnNotice => ({
   phase,
   level,
@@ -24,7 +30,9 @@ export const defaultFuelReturnNotice = (level: FuelNoticeLevel, phase: FuelNotic
   audioEnabled: phase === "RETURN",
   parkingAnimationEnabled: phase === "RETURN" && level === 4,
   parkingAnimationRefueledOnly: true,
-  message: phase === "START" ? level === 0 ? "ガソリンがほとんどありません。可能な範囲で給油をお願いします。" : needsStartFuelReminder(level) ? `ガソリン残量は${formatFuelLevel(level)}です。可能な範囲で給油をお願いします。` : `ガソリン残量は${formatFuelLevel(level)}です。` : level === 0 ? "ガソリンがほとんどありません。次回から、可能な範囲で給油してから返却をお願いします。" : needsReturnFuelReminder(level) ? "ガソリン残量が1/2未満です。次回から、可能な範囲で給油してから返却をお願いします。" : `ガソリン残量は${formatFuelLevel(level)}です。`,
+  message: phase === "START"
+    ? level === 0 ? "ガソリンがほとんどありません。可能な範囲で給油をお願いします。" : needsStartFuelReminder(level) ? `ガソリン残量は${formatFuelLevel(level)}です。可能な範囲で給油をお願いします。` : `ガソリン残量は${formatFuelLevel(level)}です。`
+    : fuelReturnMessages[level] ?? `ガソリン残量は${formatFuelLevel(level)}です。`,
   version: 0,
   audioName: null,
   audioUrl: null,
