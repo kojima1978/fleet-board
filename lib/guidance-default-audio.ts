@@ -21,7 +21,6 @@ const fuelReturnAudioByLevel: Partial<Record<FuelNoticeLevel, GuidanceAudioSampl
   0: guidanceAudioSamples.fuelReturnEmpty,
   1: guidanceAudioSamples.fuelReturnLow,
   5: guidanceAudioSamples.fuelReturnOneEighth,
-  6: guidanceAudioSamples.fuelReturnLow,
 };
 
 export const fuelNoticeAudioSample = (phase: FuelNoticePhase, level: FuelNoticeLevel): GuidanceAudioSample | null =>

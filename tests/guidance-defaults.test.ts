@@ -19,7 +19,7 @@ assert.deepEqual(Object.fromEntries(PARKING_GUIDANCE_EVENTS.map((event) => [even
   DEPARTURE: null, SELECT_SPOT: null, ARRIVAL: null,
   BLOCKED_OUT: "parking-blocked-warning.mp3", BLOCKED_IN: "parking-blocked-warning.mp3", CUSTOMER_SPOT: "parking-customer-spot.mp3",
 });
-assert.deepEqual(FUEL_NOTICE_LEVELS.map((level) => fuelNoticeAudioSample("RETURN", level)?.fileName ?? null), [null, null, null, null, null, "fuel-return-low-reminder.wav", "fuel-return-low-reminder.wav", "fuel-return-one-eighth-reminder.wav", "fuel-return-empty-reminder.mp3"]);
+assert.deepEqual(FUEL_NOTICE_LEVELS.map((level) => fuelNoticeAudioSample("RETURN", level)?.fileName ?? null), [null, null, null, null, null, null, "fuel-return-low-reminder.wav", "fuel-return-one-eighth-reminder.wav", "fuel-return-empty-reminder.mp3"]);
 assert.ok(FUEL_NOTICE_LEVELS.every((level) => fuelNoticeAudioSample("START", level) === null));
 
 async function main() {

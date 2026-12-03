@@ -119,12 +119,13 @@ async function main() {
     let resetData = await resetResponse.json();
     assert.equal(resetData.notices.length, 9); assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 1).audioName, "fuel-return-low-reminder.wav");
     assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 5).audioName, "fuel-return-one-eighth-reminder.wav");
-    assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 6).displayMode, "NONE");
-    for (const [level, file] of [["5", "fuel-return-one-eighth-reminder.wav"], ["6", "fuel-return-low-reminder.wav"]]) {
-      const bundled = await audio(new Request("http://localhost"), { params: Promise.resolve({ level }) });
-      assert.equal(bundled.status, 200);
-      assert.deepEqual(Buffer.from(await bundled.arrayBuffer()), await readFile(`public/audio/${file}`));
-    }
+    const threeEighths = resetData.notices.find((notice: { level: number }) => notice.level === 6);
+    assert.equal(threeEighths.displayMode, "NONE");
+    assert.equal(threeEighths.audioName, null, "3/8は初期設定に戻しても音声ファイルなし");
+    assert.equal((await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "6" }) })).status, 404);
+    const bundled = await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "5" }) });
+    assert.equal(bundled.status, 200);
+    assert.deepEqual(Buffer.from(await bundled.arrayBuffer()), await readFile("public/audio/fuel-return-one-eighth-reminder.wav"));
     resetResponse = await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "START" }));
     assert.equal(resetResponse.status, 200); assert.equal((await resetResponse.json()).notices.length, 9);
     resetResponse = await resetParking(resetRequest("/api/settings/parking-guidance/reset"));
