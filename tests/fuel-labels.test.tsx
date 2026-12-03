@@ -7,14 +7,15 @@ import { FuelLevelLabel, FuelReminder, FuelThankYouPopup } from "../components/f
 import { FUEL_LEVEL_LABELS, fuelLevelEighths, fuelTone, needsReturnFuelReminder, needsStartFuelReminder } from "../lib/fuel-level";
 import { FuelLevelPicker } from "../components/fuel-controls";
 
-assert.deepEqual(FUEL_LEVEL_LABELS.map((_, level) => fuelTone(level)), ["empty", "low", "normal", "normal", "normal", "low", "normal"]);
+assert.deepEqual(FUEL_LEVEL_LABELS.map((_, level) => fuelTone(level)), ["empty", "low", "normal", "normal", "normal", "low", "normal", "normal", "normal"]);
 const picker = renderToStaticMarkup(<FuelLevelPicker value={null} onChange={() => {}} />);
-assert.deepEqual(Array.from(picker.matchAll(/aria-label="ガソリン残量 ([^"]+)"/g), ([, label]) => label), ["F", "3/4", "1/2", "3/8", "1/4", "1/8", "E"]);
-assert.equal((picker.match(/bottom-0 h-3 w-2/g) ?? []).length, 5, "主要目盛りは5つ表示する");
-assert.equal((picker.match(/top-1 size-3\.5 rounded-full/g) ?? []).length, 2, "中間目盛りは2つ表示する");
+assert.deepEqual(Array.from(picker.matchAll(/aria-label="ガソリン残量 ([^"]+)"/g), ([, label]) => label), ["F", "7/8", "3/4", "5/8", "1/2", "3/8", "1/4", "1/8", "E"]);
+assert.equal((picker.match(/top-1 size-3\.5 rounded-full border-2 border-current/g) ?? []).length, 9, "9点とも数字の上に同じ丸い目盛りを表示する");
 assert.match(renderToStaticMarkup(<FuelLevelPicker value={6} onChange={() => {}} />), /選択中のガソリン残量 3\/8/);
 assert.equal(fuelLevelEighths(5), 1);
 assert.equal(fuelLevelEighths(6), 3);
+assert.equal(fuelLevelEighths(7), 5);
+assert.equal(fuelLevelEighths(8), 7);
 
 FUEL_LEVEL_LABELS.forEach((label, level) => {
   const compact = renderToStaticMarkup(<FuelLevelLabel level={level} compact />);
@@ -25,9 +26,9 @@ FUEL_LEVEL_LABELS.forEach((label, level) => {
 });
 
 for (const level of [0, 1, 2, 5, 6]) assert.equal(needsStartFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象`);
-for (const level of [3, 4]) assert.equal(needsStartFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象外`);
+for (const level of [3, 4, 7, 8]) assert.equal(needsStartFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は利用開始時の給油案内の対象外`);
 for (const level of [0, 1, 5]) assert.equal(needsReturnFuelReminder(level), true, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象`);
-for (const level of [2, 3, 4, 6]) assert.equal(needsReturnFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象外`);
+for (const level of [2, 3, 4, 6, 7, 8]) assert.equal(needsReturnFuelReminder(level), false, `${FUEL_LEVEL_LABELS[level]}は返却時の給油案内の対象外`);
 assert.equal(needsStartFuelReminder(null), false, "残量未登録では利用開始時の給油案内を断定しない");
 assert.equal(needsReturnFuelReminder(null), false, "残量未登録では返却時の給油案内を断定しない");
 
@@ -44,7 +45,7 @@ assert.doesNotMatch(returnReminder, /1\/2以下/);
 assert.match(returnReminder, /次回から、可能な範囲で給油してから返却をお願いします。/);
 assert.doesNotMatch(returnReminder, /利用中の給油/);
 assert.match(returnReminder, /fuel-reminder-attention/, "返却時も給油案内を短く強調する");
-console.log("Fuel label tests passed: compact/detail labels, seven levels and no-wrap fractions");
+console.log("Fuel label tests passed: compact/detail labels, nine levels and no-wrap fractions");
 const notice = { ...defaultFuelReturnNotice(1), audioUrl: "/api/settings/fuel-return/1/audio?v=1" };
 assert.deepEqual([4, 3, 2, 1, 0].map((level) => defaultFuelReturnNotice(level as 0 | 1 | 2 | 3 | 4).enabled), [false, false, false, true, true], "初期設定は1/4以下だけ案内する");
 assert.deepEqual([4, 3, 2, 1, 0].map((level) => defaultFuelReturnNotice(level as 0 | 1 | 2 | 3 | 4).displayMode), ["NONE", "NONE", "NONE", "MODAL", "MODAL"], "初期設定は1/4以下だけポップ表示する");
@@ -55,6 +56,7 @@ assert.equal(wasRefueled(0, 4), true, "Eで出庫してFで返却した場合は
 assert.equal(wasRefueled(1, 3), true, "満タン以外でも残量が増えれば給油と判断する");
 assert.equal(wasRefueled(5, 1), true, "1/8から1/4なら給油と判断する");
 assert.equal(wasRefueled(2, 6), false, "1/2から3/8なら給油と判断しない");
+assert.equal(wasRefueled(8, 7), false, "7/8から5/8なら給油と判断しない");
 assert.equal(defaultFuelReturnNotice(5).displayMode, "MODAL");
 assert.equal(defaultFuelReturnNotice(6).displayMode, "NONE");
 assert.match(defaultFuelReturnNotice(6, "START").message, /3\/8/);

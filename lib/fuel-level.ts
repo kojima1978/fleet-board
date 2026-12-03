@@ -1,10 +1,10 @@
-// 既存の残量コード 0〜4 は、履歴やバックアップとの互換性のため維持する。
-export const FUEL_LEVEL_LABELS = ["E", "1/4", "1/2", "3/4", "F", "1/8", "3/8"] as const;
+// 保存済みのコードは履歴やバックアップで使うため、新しい残量は末尾に追加する。
+export const FUEL_LEVEL_LABELS = ["E", "1/4", "1/2", "3/4", "F", "1/8", "3/8", "5/8", "7/8"] as const;
 export const FUEL_LEVEL_MAX = FUEL_LEVEL_LABELS.length - 1;
 export const FUEL_START_REMINDER_MAX_LEVEL = 2;
 export const FUEL_RETURN_REMINDER_MAX_LEVEL = 1;
-const FUEL_LEVEL_EIGHTHS = [0, 2, 4, 6, 8, 1, 3] as const;
-export const FUEL_LEVELS_DESCENDING = [4, 3, 2, 6, 1, 5, 0] as const;
+const FUEL_LEVEL_EIGHTHS = [0, 2, 4, 6, 8, 1, 3, 5, 7] as const;
+export const FUEL_LEVELS_DESCENDING = [4, 8, 3, 7, 2, 6, 1, 5, 0] as const;
 
 export const formatFuelLevel = (level: number) => FUEL_LEVEL_LABELS[level] ?? "";
 export const fuelLevelEighths = (level: number) => FUEL_LEVEL_EIGHTHS[level];
