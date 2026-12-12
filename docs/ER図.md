@@ -60,7 +60,7 @@ erDiagram
         String plateNumber UK
         String qrToken UK "QR用・不変"
         VehicleStatus status
-        Int fuelLevel "0から4、未登録はnull"
+        Int fuelLevel "0から8の残量コード、未登録はnull"
         Boolean active
     }
     ParkingSpot {
@@ -143,14 +143,14 @@ erDiagram
         String name
     }
     FuelStartNotice {
-        Int level PK "残量0から4"
+        Int level PK "残量コード0から8"
         String audioId FK,UK
         String displayMode
         Boolean enabled
         String message
     }
     FuelReturnNotice {
-        Int level PK "残量0から4"
+        Int level PK "残量コード0から8"
         String audioId FK,UK
         String displayMode
         Boolean enabled
