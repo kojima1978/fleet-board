@@ -909,7 +909,11 @@ export async function POST(request: Request) {
         if (updated.count !== 1) throw new Error("CONFLICT");
         const snapshot = await captureTripStartSnapshot(tx, employee.id, vehicle.id, now);
         if (reservation) {
-          await tx.trip.update({ where: { id: reservation.id }, data: { status: "IN_USE", actualStart: now, ...snapshot, version: { increment: 1 } } });
+          const started = await tx.trip.updateMany({
+            where: { id: reservation.id, version: reservation.version, status: "RESERVED" },
+            data: { status: "IN_USE", actualStart: now, ...snapshot, version: { increment: 1 } },
+          });
+          if (started.count !== 1) throw new Error("CONFLICT");
         } else {
           await tx.trip.create({ data: { employeeId: input.employeeId, vehicleId: input.vehicleId, plannedStart: now, plannedEnd, actualStart: now, status: "IN_USE", purpose: "", ...snapshot } });
         }
