@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Prisma, PrismaClient } from "./generated/client";
-import { defaultFuelReturnNotice, FUEL_NOTICE_LEVELS, type FuelNoticeLevel, type FuelNoticePhase } from "../lib/fuel-return-notice";
+import { defaultFuelReturnNotice, FUEL_NOTICE_LEVELS, type FuelNoticePhase } from "../lib/fuel-return-notice";
 import { FUEL_THANK_YOU_DEFAULT_MESSAGE } from "../lib/fuel-thank-you";
 import { defaultParkingGuidanceSetting, PARKING_GUIDANCE_EVENTS, type ParkingGuidanceEvent } from "../lib/parking-guidance";
 
@@ -14,10 +14,6 @@ export const guidanceDefaultAudioFiles = Object.values(audioSamples).map((item) 
 const parkingMessageOverrides: Partial<Record<ParkingGuidanceEvent, string>> = {
   BLOCKED_OUT: "手前に車があるため出庫できません。",
   BLOCKED_IN: "手前に車があるため入庫できません。",
-};
-
-const fuelMessageOverrides: Partial<Record<`${FuelNoticePhase}:${FuelNoticeLevel}`, string>> = {
-  "RETURN:0": "ガソリンがほとんどありません。次回から、給油してから返却をお願いします。",
 };
 
 async function loadAudio(sample: AudioSample) {
@@ -66,7 +62,7 @@ async function createFuelDefaults(prisma: PrismaClient, phase: FuelNoticePhase) 
       enabled: setting.enabled,
       animated: setting.animated,
       audioEnabled: setting.audioEnabled,
-      message: fuelMessageOverrides[`${phase}:${level}`] ?? setting.message,
+      message: setting.message,
       ...(sample ? { audio: { create: await loadAudio(sample) } } : {}),
     };
     if (phase === "START") await prisma.fuelStartNotice.create({ data: common });
@@ -121,7 +117,7 @@ export async function resetFuelNoticeDefaults(db: GuidanceDb, phase: FuelNoticeP
       enabled: setting.enabled,
       animated: setting.animated,
       audioEnabled: setting.audioEnabled,
-      message: fuelMessageOverrides[`${phase}:${level}`] ?? setting.message,
+      message: setting.message,
       audioId,
     };
     if (phase === "START") {

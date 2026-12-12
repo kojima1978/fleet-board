@@ -18,7 +18,7 @@ import { blockingFrontSpots, canUseSpot, formatSpotLabel, isCustomerSpot, isDash
 import { ParkingSpotNotice } from "./customer-spot-notice";
 import { FrontSpotNotice } from "./front-spot-notice";
 import { RESERVATION_GRACE_MINUTES } from "@/lib/reservations";
-import { FUEL_LEVEL_MAX, formatFuelLevel, fuelTone, needsReturnFuelReminder } from "@/lib/fuel-level";
+import { formatFuelLevel, fuelLevelEighths, fuelTone, needsReturnFuelReminder } from "@/lib/fuel-level";
 import { scannerBridgeStatusText, useNfcBridge, useNfcBridgeHealth, useQrBridgeHealth, useScannerBridge, type NfcBridgeStatus, type ScannerEvent } from "@/lib/use-nfc-bridge";
 import { useKioskIdle, useKioskUserTimeout } from "@/lib/use-kiosk-idle";
 import { playNfcSound, prepareOperationSound } from "@/lib/nfc-sound";
@@ -98,9 +98,11 @@ export const parkingSpotClass = (spot: ParkingSpot, offSite = false) => {
   const holding = spot.role === "HOLDING";
   // 以前の仕様で区画を持ったまま外出した車両は区画にいないため、破線で示す。
   if (offSite) return "border-[3px] border-dashed border-amber-400 bg-amber-50/70";
+  // 残量を表示する区画では、液面より上に白い背景を見せる。
+  const fuelBackground = spot.vehicle?.fuelLevel != null ? "bg-white" : null;
   // 一時区画も駐車中は通常区画と同じ実線にし、破線は空き区画と実在しない仮置きだけに残す。
-  if (spot.vehicle?.status === "MAINTENANCE") return cn("border-slate-400 bg-slate-100", holding && "border-[3px] border-dashed");
-  if (spot.vehicle) return cn("border-blue-400 bg-blue-50", holding && "border-[3px] border-dashed");
+  if (spot.vehicle?.status === "MAINTENANCE") return cn("border-slate-400", fuelBackground ?? "bg-slate-100", holding && "border-[3px] border-dashed");
+  if (spot.vehicle) return cn("border-blue-400", fuelBackground ?? "bg-blue-50", holding && "border-[3px] border-dashed");
   // 空き区画は背景の不透明度だけ20ポイント下げる。文字・枠線・返却先の緑色強調は維持する。
   return isDashedSpot(spot) ? "border-[3px] border-dashed border-slate-300/70 bg-slate-50/50" : "border-slate-300 bg-white/70";
 };
@@ -1798,7 +1800,7 @@ export function VehicleMapIcon({ vehicle, className }: { vehicle: Pick<Vehicle, 
   // 区画の背景やガソリンの液面の色に車の色が左右されないよう、アイコンの後ろに白い丸い台を敷く。
   return <span className="grid shrink-0 place-items-center rounded-full bg-white p-0.5 ring-1 ring-slate-300"><CarFront className={cn(className, vehicle.isKei && "scale-80")} style={vehicleIconStyle(vehicle.color)} /></span>;
 }
-const fuelFillHeight = (level: number) => `${Math.max(6, level * 25)}%`;
+const fuelFillHeight = (level: number) => `${Math.max(6, fuelLevelEighths(level) * 12.5)}%`;
 // 残量が変わった車両だけ、少しの間タイルの液面を波打たせる。初回表示では揺らさない。
 function useFuelChangeWave(request: FuelWaveRequest | null) {
   const [wavingVehicleIds, setWavingVehicleIds] = useState<string[]>([]);
@@ -1814,7 +1816,7 @@ function useFuelChangeWave(request: FuelWaveRequest | null) {
 }
 // 満タン以外の液面は、上端を小さくゆっくり波打たせ続ける。給油を記録した直後は大きめの波を優先する。
 export function fuelFillClass(level: number, waving: boolean) {
-  return cn("pointer-events-none absolute inset-x-0 bottom-0 rounded-b-[2px] border-t transition-[height] duration-700 ease-out motion-reduce:transition-none", { empty: "border-red-500/80 bg-red-300/70", low: "border-amber-500/80 bg-amber-200/80", normal: "border-cyan-400/80 bg-cyan-200/80" }[fuelTone(level)], waving ? "fuel-wave border-transparent" : level < FUEL_LEVEL_MAX && "fuel-ripple border-transparent");
+  return cn("pointer-events-none absolute inset-x-0 bottom-0 rounded-b-[2px] border-t transition-[height] duration-700 ease-out motion-reduce:transition-none", { empty: "border-red-500/80 bg-red-300/70", low: "border-amber-500/80 bg-amber-200/80", normal: "border-cyan-400/80 bg-cyan-200/80" }[fuelTone(level)], waving ? "fuel-wave border-transparent" : fuelLevelEighths(level) < 8 && "fuel-ripple border-transparent");
 }
 // 区画ごとに波の位置をずらし、全部の区画が同時にそろって動かないようにする（車両IDから0〜3秒の遅れを決める）。
 export function fuelRippleDelay(vehicleId: string) {
@@ -1828,7 +1830,7 @@ function FuelFill({ level, waving, vehicleId }: { level: number; waving: boolean
 function FuelLevelDialog({ vehicle, submitting, onClose, onSubmit }: { vehicle: Vehicle; submitting: boolean; onClose: () => void; onSubmit: (fuelLevel: number) => void }) {
   const [fuelLevel, setFuelLevel] = useState(vehicle.fuelLevel);
   const changed = fuelLevel !== null && fuelLevel !== vehicle.fuelLevel;
-  return <DialogShell busy={submitting} title="ガソリン残量を変更" subtitle={`${vehicle.name}（現在のガソリン残量：${vehicle.fuelLevel === null ? "未登録" : formatFuelLevel(vehicle.fuelLevel)}）のガソリン残量を選び直してください`} onClose={onClose} footer={<DialogActions cancelDisabled={submitting} onCancel={onClose}><Button className="min-h-12" disabled={!changed || submitting} onClick={() => fuelLevel !== null && onSubmit(fuelLevel)}>{submitting ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{submitting ? "保存中…" : "残量を保存"}</Button></DialogActions>}><div className="space-y-4"><FuelLevelPicker value={fuelLevel} onChange={setFuelLevel} emptyHint="まだガソリン残量が登録されていません" /></div></DialogShell>;
+  return <DialogShell busy={submitting} title="ガソリン残量を変更" subtitle={`${vehicle.name}（現在のガソリン残量：${vehicle.fuelLevel === null ? "未登録" : formatFuelLevel(vehicle.fuelLevel)}）のガソリン残量を選び直してください`} onClose={onClose} footer={<DialogActions cancelDisabled={submitting} onCancel={onClose}><Button className="min-h-12 whitespace-nowrap px-2.5 text-sm sm:px-4" disabled={!changed || submitting} onClick={() => fuelLevel !== null && onSubmit(fuelLevel)}>{submitting ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4" />}{submitting ? "保存中…" : "残量を保存"}</Button></DialogActions>}><div className="space-y-4"><FuelLevelPicker value={fuelLevel} onChange={setFuelLevel} emptyHint="まだガソリン残量が登録されていません" /></div></DialogShell>;
 }
 
 // ヘッダーの「NFC読み取り」。社員証なら利用者を認証し、車両タグなら利用開始・返却の画面を開く。

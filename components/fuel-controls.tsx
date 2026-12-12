@@ -1,13 +1,6 @@
 import { Fuel } from "lucide-react";
-import { FUEL_LEVEL_LABELS, formatFuelLevel, fuelTone, isLowFuel } from "@/lib/fuel-level";
+import { FUEL_LEVELS_DESCENDING, formatFuelLevel, fuelLevelEighths, fuelTone } from "@/lib/fuel-level";
 import { cn } from "./ui";
-
-const fuelFillHeight = (level: number) => `${Math.max(6, level * 25)}%`;
-
-// 残量の目盛りは、配置図の液面と同じ色にする。
-function FuelGauge({ level, className }: { level: number; className?: string }) {
-  return <span aria-hidden className={cn("relative block overflow-hidden rounded-b-md rounded-t-sm border-2 border-slate-300 bg-white", className)}><span className={cn("absolute inset-x-0 bottom-0", { empty: "bg-red-300/70", low: "bg-amber-200/80", normal: "bg-cyan-200/80" }[fuelTone(level)])} style={{ height: fuelFillHeight(level) }} /></span>;
-}
 
 export function FuelLevelLabel({ level }: { level: number; compact?: boolean }) {
   return <span className="whitespace-nowrap">ガソリン残量 {formatFuelLevel(level)}</span>;
@@ -18,5 +11,51 @@ export function FuelReminder({ context, compact = false, attention = false }: { 
 }
 
 export function FuelLevelPicker({ value, onChange, emptyHint = "選ばずに返却すると、ガソリン残量は記録されません" }: { value: number | null; onChange: (level: number) => void; emptyHint?: string }) {
-  return <fieldset><legend className="mb-1.5 text-xs font-bold text-slate-600">ガソリン残量（おおよそで構いません）</legend><div className="grid grid-cols-5 gap-2">{FUEL_LEVEL_LABELS.map((label, level) => ({ label, level })).reverse().map(({ label, level }) => <button key={label} type="button" aria-pressed={value === level} aria-label={`ガソリン残量 ${label}`} onClick={() => onChange(level)} className={cn("flex min-h-16 flex-col items-center justify-end gap-1 rounded-xl border p-1.5 text-sm font-black transition", value === level ? isLowFuel(level) ? "border-amber-500 bg-amber-50 text-amber-800 ring-2 ring-amber-200" : "border-blue-500 bg-white text-blue-700 ring-2 ring-blue-200" : "border-slate-200 text-slate-600 hover:bg-slate-50")}><FuelGauge level={level} className="h-7 w-5" /><span className="whitespace-nowrap">{label}</span></button>)}</div>{value === null ? <p className="mt-1.5 text-[11px] text-slate-500">{emptyHint}</p> : null}</fieldset>;
+  const selectedTone = value === null ? null : fuelTone(value);
+
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-bold text-slate-800">ガソリン残量 <span className="text-xs font-medium text-slate-600">（おおよそで構いません）</span></legend>
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="relative mx-6 h-36 sm:mx-8">
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 z-10 h-1 -translate-y-1/2 overflow-hidden rounded-full bg-slate-300">
+            {value !== null ? <span
+              className={cn("absolute inset-y-0 right-0 rounded-full transition-[width] motion-reduce:transition-none", selectedTone === "low" ? "bg-amber-600" : "bg-blue-600")}
+              style={{ width: `${fuelLevelEighths(value) * 12.5}%` }}
+            /> : null}
+          </div>
+          {FUEL_LEVELS_DESCENDING.map((level) => {
+            const eighths = fuelLevelEighths(level);
+            const intermediate = eighths % 2 !== 0;
+            const selected = value === level;
+            const label = formatFuelLevel(level);
+            return (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`ガソリン残量 ${label}`}
+                onClick={() => onChange(level)}
+                style={{ left: `${(8 - eighths) * 12.5}%` }}
+                className={cn(
+                  "absolute flex h-14 w-[clamp(2.75rem,calc(25%-4px),3.5rem)] -translate-x-1/2 touch-manipulation items-center justify-center rounded-lg text-base font-bold tabular-nums transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-blue-700",
+                  intermediate ? "bottom-2 pt-5" : "top-2 pb-5",
+                  selected ? { empty: "text-rose-800", low: "text-amber-800", normal: "text-blue-800" }[fuelTone(level)] : "text-slate-600",
+                )}
+              >
+                <span className={cn("grid size-9 place-items-center rounded-full border-2", selected ? "border-current" : "border-transparent")}>{label}</span>
+                <span aria-hidden className={cn("pointer-events-none absolute h-4 w-px bg-slate-300", intermediate ? "-top-2.5" : "-bottom-2.5")} />
+                <span aria-hidden className={cn(
+                  "pointer-events-none absolute size-3.5 rounded-full border-2 border-current",
+                  intermediate ? "top-1" : "bottom-1",
+                  selected ? "bg-current" : "bg-white",
+                )} />
+              </button>
+            );
+          })}
+        </div>
+        {value === null ? <p className="border-t border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium text-slate-600 sm:text-sm">{emptyHint}</p> : null}
+      </div>
+    </fieldset>
+  );
 }

@@ -20,7 +20,6 @@ const composed = new Set([
   "このカードの登録を解除",
   "車検を開始（予定 …）",
   "やりたいこと別",
-  "F・3/4・1/2・1/4・E", // 残量の表示を並べたもの（lib/fuel-level.ts）
 ]);
 // 画面の道順（設定 → 車両登録）と、◯・… で中身を伏せた名前は比べない。
 const skip = (label: string) => /→|◯|…|×/.test(label) || composed.has(label);

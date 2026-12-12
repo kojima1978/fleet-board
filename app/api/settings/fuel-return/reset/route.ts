@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const { phase } = resetSchema.parse(await readJsonBody(request));
     await prisma.$transaction(async (tx) => {
       await resetFuelNoticeDefaults(tx, phase);
-      await tx.auditLog.create({ data: { actorName: "設定画面", action: `${phase === "START" ? "利用開始時" : "返却時"}ガソリン案内初期化`, targetType: phase === "START" ? "FuelStartNotice" : "FuelReturnNotice", targetId: "all", description: `残量5段階${phase === "RETURN" ? "とサンプル音声" : ""}を初期設定へ戻しました` } });
+      await tx.auditLog.create({ data: { actorName: "設定画面", action: `${phase === "START" ? "利用開始時" : "返却時"}ガソリン案内初期化`, targetType: phase === "START" ? "FuelStartNotice" : "FuelReturnNotice", targetId: "all", description: `全残量の案内${phase === "RETURN" ? "とサンプル音声" : ""}を初期設定へ戻しました` } });
     });
     return NextResponse.json({ notices: await Promise.all(FUEL_NOTICE_LEVELS.map((level) => readFuelNotice(level, phase))) });
   } catch (error) {

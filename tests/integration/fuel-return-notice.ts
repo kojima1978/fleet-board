@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { prisma } from "../../lib/prisma";
 import { GET as settings, POST as save } from "../../app/api/settings/fuel-return/route";
 import { GET as audio } from "../../app/api/settings/fuel-return/[level]/audio/route";
@@ -23,18 +24,18 @@ async function main() {
   try {
     assert.equal(await prisma.fuelReturnNotice.count(), 0);
     const defaults = await (await settings()).json();
-    assert.deepEqual(defaults.notices.map((notice: { level: number }) => notice.level), [4, 3, 2, 1, 0]);
-    assert.deepEqual(defaults.notices.map((notice: { enabled: boolean }) => notice.enabled), [false, false, false, true, true]);
-    assert.deepEqual(defaults.notices.map((notice: { displayMode: string }) => notice.displayMode), ["NONE", "NONE", "NONE", "MODAL", "MODAL"]);
-    assert.deepEqual(defaults.notices.map((notice: { parkingAnimationEnabled: boolean }) => notice.parkingAnimationEnabled), [true, false, false, false, false]);
+    assert.deepEqual(defaults.notices.map((notice: { level: number }) => notice.level), [4, 8, 3, 7, 2, 6, 1, 5, 0]);
+    assert.deepEqual(defaults.notices.map((notice: { enabled: boolean }) => notice.enabled), [false, false, false, false, false, false, true, true, true]);
+    assert.deepEqual(defaults.notices.map((notice: { displayMode: string }) => notice.displayMode), ["NONE", "NONE", "NONE", "NONE", "NONE", "NONE", "MODAL", "MODAL", "MODAL"]);
+    assert.deepEqual(defaults.notices.map((notice: { parkingAnimationEnabled: boolean }) => notice.parkingAnimationEnabled), [true, false, false, false, false, false, false, false, false]);
     assert.ok(defaults.notices.every((notice: { parkingAnimationRefueledOnly: boolean }) => notice.parkingAnimationRefueledOnly));
     const startDefaults = await (await settings(new Request("http://localhost/api/settings/fuel-return?phase=START"))).json();
-    assert.deepEqual(startDefaults.notices.map((notice: { displayMode: string }) => notice.displayMode), ["NONE", "NONE", "MESSAGE", "EMPHASIZED", "EMPHASIZED"]);
+    assert.deepEqual(startDefaults.notices.map((notice: { displayMode: string }) => notice.displayMode), ["NONE", "NONE", "NONE", "NONE", "MESSAGE", "MESSAGE", "EMPHASIZED", "EMPHASIZED", "EMPHASIZED"]);
     assert.ok(startDefaults.notices.every((notice: { phase: string; audioEnabled: boolean }) => notice.phase === "START" && !notice.audioEnabled));
     assert.equal(defaults.notices[0].version, 0);
     const base = { level: 0, version: 0, displayMode: "MODAL", audioEnabled: true, parkingAnimationEnabled: false, parkingAnimationRefueledOnly: true, message: "Eの案内テスト", audio: upload };
     assert.equal((await save(request(base, "http://evil.invalid"))).status, 403);
-    for (const change of [{ level: 5 }, { message: " " }, { audio: { ...upload, base64: Buffer.from("<html>bad</html>").toString("base64") } }, { audio: { ...upload, base64: Buffer.alloc(FUEL_NOTICE_AUDIO_MAX_BYTES + 1).toString("base64") } }]) assert.equal((await save(request({ ...base, ...change }))).status, 400);
+    for (const change of [{ level: 9 }, { message: " " }, { audio: { ...upload, base64: Buffer.from("<html>bad</html>").toString("base64") } }, { audio: { ...upload, base64: Buffer.alloc(FUEL_NOTICE_AUDIO_MAX_BYTES + 1).toString("base64") } }]) assert.equal((await save(request({ ...base, ...change }))).status, 400);
     let response = await save(request(base)); assert.equal(response.status, 200);
     const first = (await response.json()).notice;
     assert.equal(first.version, 1); assert.equal(first.audioName, upload.fileName); assert.equal(first.audioBase64, undefined);
@@ -52,7 +53,7 @@ async function main() {
     const employee = await prisma.employee.create({ data: { name: "案内テスト社員", qrToken: crypto.randomUUID(), department: { connect: { id: department.id } }, employeeNumber: { create: { code: "E901" } } } });
     const spot = await prisma.parkingSpot.create({ data: { code: "Test1", x: 1, y: 1, width: 5, height: 5, orientation: "vertical" } });
     const vehicle = await prisma.vehicle.create({ data: { name: "案内テスト車", plateNumber: "案内901", qrToken: crypto.randomUUID(), vehicleNumber: { create: { code: "C901" } }, parkingSpot: { connect: { id: spot.id } } } });
-    for (const level of [0, 1, 2, 4, null]) {
+    for (const level of [0, 1, 2, 6, 5, 4, 8, 7, null]) {
       const started = await post({ action: "start", employeeId: employee.id, vehicleId: vehicle.id, minutes: 60, actorEmployeeId: employee.id });
       assert.equal(started.status, 200); assert.equal(started.data.fuelReturnNotice, undefined);
       const trip = await prisma.trip.findFirstOrThrow({ where: { vehicleId: vehicle.id, status: "IN_USE" } });
@@ -67,7 +68,12 @@ async function main() {
         assert.ok(result.data.fuelReturnNotice.audioUrl);
         const replay = await post(end, operationId); assert.equal(replay.data.replayed, true); assert.equal(replay.data.fuelReturnNotice.level, 1);
       } else if (level === 4) { assert.equal(result.data.fuelReturnNotice.message, "Fの案内テスト"); assert.equal(result.data.fuelReturnNotice.displayMode, "MESSAGE"); assert.equal(result.data.fuelReturnNotice.animated, false); assert.equal(result.data.fuelReturnNotice.audioEnabled, false); assert.equal(result.data.fuelThankYou.message, "給油ありがとうございます！"); }
+      else if (level === 5) assert.equal(result.data.fuelReturnNotice.displayMode, "MODAL");
       else assert.equal(result.data.fuelReturnNotice, undefined, "disabled/other/unknown level has no notice");
+      const completedTrip = await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } });
+      assert.equal(completedTrip.returnFuelLevel, level);
+      if (level === 5) assert.equal(completedTrip.previousFuelLevel, 6);
+      if (level === 7) assert.equal(completedTrip.previousFuelLevel, 8);
     }
     await prisma.vehicle.update({ where: { id: vehicle.id }, data: { status: "MAINTENANCE", parkingSpotId: null } });
     await prisma.vehicleMaintenance.create({ data: { vehicleId: vehicle.id, kind: "OFF_SITE", status: "ACTIVE", plannedStart: new Date(Date.now() - 300_000), actualStart: new Date(Date.now() - 300_000), plannedEnd: new Date(Date.now() + 3_600_000) } });
@@ -102,14 +108,26 @@ async function main() {
     assert.equal((await prisma.fuelStartNotice.findUniqueOrThrow({ where: { level: 2 } })).message, "利用開始時の確認テスト");
     await restoreFleetBackup(parseFleetBackup(old));
     assert.equal(await prisma.fuelReturnNotice.count(), 0);
+    assert.equal((await save(request({ ...base, level: 5 }))).status, 200);
+    const customOneEighth = await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "5" }) });
+    assert.equal(customOneEighth.status, 200, "1/8の登録音声を再生用URLから取得できる");
+    assert.deepEqual(Buffer.from(await customOneEighth.arrayBuffer()), wav);
     const resetRequest = (path: string, body?: object, origin = "http://localhost") => new Request(`http://localhost${path}`, { method: "POST", headers: { Origin: origin, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     assert.equal((await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "RETURN" }, "http://evil.invalid"))).status, 403);
     let resetResponse: Response = await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "RETURN" }));
     assert.equal(resetResponse.status, 200);
     let resetData = await resetResponse.json();
-    assert.equal(resetData.notices.length, 5); assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 1).audioName, "fuel-return-low-reminder.wav");
+    assert.equal(resetData.notices.length, 9); assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 1).audioName, "fuel-return-low-reminder.wav");
+    assert.equal(resetData.notices.find((notice: { level: number }) => notice.level === 5).audioName, "fuel-return-one-eighth-reminder.wav");
+    const threeEighths = resetData.notices.find((notice: { level: number }) => notice.level === 6);
+    assert.equal(threeEighths.displayMode, "NONE");
+    assert.equal(threeEighths.audioName, null, "3/8は初期設定に戻しても音声ファイルなし");
+    assert.equal((await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "6" }) })).status, 404);
+    const bundled = await audio(new Request("http://localhost"), { params: Promise.resolve({ level: "5" }) });
+    assert.equal(bundled.status, 200);
+    assert.deepEqual(Buffer.from(await bundled.arrayBuffer()), await readFile("public/audio/fuel-return-one-eighth-reminder.wav"));
     resetResponse = await resetFuel(resetRequest("/api/settings/fuel-return/reset", { phase: "START" }));
-    assert.equal(resetResponse.status, 200); assert.equal((await resetResponse.json()).notices.length, 5);
+    assert.equal(resetResponse.status, 200); assert.equal((await resetResponse.json()).notices.length, 9);
     resetResponse = await resetParking(resetRequest("/api/settings/parking-guidance/reset"));
     assert.equal(resetResponse.status, 200);
     resetData = await resetResponse.json();
