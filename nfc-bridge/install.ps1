@@ -3,6 +3,7 @@ param(
   [string]$QrComPort = "",
   [ValidateRange(1200, 115200)]
   [int]$QrBaudRate = 9600,
+  [string]$ReceiptPrinterName = "",
   [string]$ProjectDirectory = (Split-Path $PSScriptRoot -Parent),
   [switch]$SkipAutostart,
   [switch]$KeepExistingConfiguration
@@ -47,6 +48,9 @@ if ($KeepExistingConfiguration -and (Test-Path -LiteralPath $configPath)) {
   $AllowedOrigins = (@($existing.allowedOrigins) + $AllowedOrigins.Split(';') | Where-Object { $_ } | Select-Object -Unique) -join ';'
   if ($existing.qrComPort) { $QrComPort = $existing.qrComPort }
   if ($existing.qrBaudRate) { $QrBaudRate = $existing.qrBaudRate }
+  if (-not $PSBoundParameters.ContainsKey("ReceiptPrinterName") -and $existing.receiptPrinterName) {
+    $ReceiptPrinterName = $existing.receiptPrinterName
+  }
 }
 $watchdogPidPath = Join-Path $installDir "watchdog.pid"
 if (Test-Path -LiteralPath $watchdogPidPath) {
@@ -85,7 +89,7 @@ Copy-Item -LiteralPath $messagesSource -Destination (Join-Path $installDir "mess
 Copy-Item -LiteralPath $uninstallerSource -Destination (Join-Path $installDir "uninstall.ps1") -Force
 Copy-Item -LiteralPath $restartCommandSource -Destination (Join-Path $installDir "FleetFlow NFC-QR Restart.cmd") -Force
 Copy-Item -LiteralPath $uninstallCommandSource -Destination (Join-Path $installDir "FleetFlow NFC-QR Uninstall.cmd") -Force
-$config = @{ allowedOrigins = $AllowedOrigins.Split(';', [System.StringSplitOptions]::RemoveEmptyEntries); qrComPort = $(if ($QrComPort) { $QrComPort.Trim().ToUpperInvariant() } else { $null }); qrBaudRate = $QrBaudRate } | ConvertTo-Json
+$config = @{ allowedOrigins = $AllowedOrigins.Split(';', [System.StringSplitOptions]::RemoveEmptyEntries); qrComPort = $(if ($QrComPort) { $QrComPort.Trim().ToUpperInvariant() } else { $null }); qrBaudRate = $QrBaudRate; receiptPrinterName = $ReceiptPrinterName.Trim() } | ConvertTo-Json
 Set-Content -LiteralPath (Join-Path $installDir "bridge.json") -Value $config -Encoding UTF8
 
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"

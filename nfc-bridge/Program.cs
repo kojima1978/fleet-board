@@ -10,19 +10,22 @@ using System.Text.Json;
 namespace FleetFlow.NfcBridge;
 
 internal sealed record ScanEvent(long Sequence, string Kind, string Value, string Reader, DateTimeOffset ReadAt);
-internal sealed record BridgeConfig(string[]? AllowedOrigins, string? QrComPort, int? QrBaudRate);
+internal sealed record BridgeConfig(string[]? AllowedOrigins, string? QrComPort, int? QrBaudRate, string? ReceiptPrinterName = null);
+internal sealed record ReceiptPrintRequest(Guid RequestId, byte[]? Bitmap);
 
 [SupportedOSPlatform("windows")]
 internal static class Program
 {
     private const int Port = 17831;
-    private const string BridgeVersion = "1.2.3";
+    private const string BridgeVersion = "1.3.0";
     private const int QrReconnectFailuresBeforeRestart = 5;
     private static readonly object StateLock = new();
     private static readonly HashSet<string> PresentReaders = new(StringComparer.Ordinal);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly HashSet<string> AllowedOrigins = LoadAllowedOrigins();
     private static readonly BridgeConfig Config = LoadConfig();
+    private static readonly SemaphoreSlim ReceiptPrintLock = new(1);
+    private static readonly Dictionary<Guid, uint> RecentPrintJobs = new();
     private static string[] Readers = [];
     private static ScanEvent? LatestEvent;
     private static bool QrReaderConnected;
@@ -114,6 +117,11 @@ internal static class Program
             var originAllowed = string.IsNullOrWhiteSpace(origin) || AllowedOrigins.Contains(origin.TrimEnd('/'));
             if (!originAllowed) { await WriteResponse(stream, 403, new { message = "このWebアプリからの接続は許可されていません" }, null); return; }
             if (method == "OPTIONS") { await WriteResponse(stream, 204, null, origin); return; }
+            if (method == "POST" && uri.AbsolutePath == "/receipt-print")
+            {
+                await HandleReceiptPrint(stream, reader, headers, origin);
+                return;
+            }
             if (method != "GET") { await WriteResponse(stream, 405, new { message = "GETのみ利用できます" }, origin); return; }
 
             if (uri.AbsolutePath == "/reconnect")
@@ -135,7 +143,7 @@ internal static class Program
                 lock (StateLock) { readers = Readers; sequence = Sequence; qrReaderConnected = QrReaderConnected; qrPort = QrPort; }
                 bool qrConfigured;
                 lock (StateLock) qrConfigured = QrDeviceKnown;
-                await WriteResponse(stream, 200, new { status = "ok", readerConnected = readers.Length > 0, readers, qrReaderConnected, qrConfigured, qrPort, sequence, version = BridgeVersion }, origin);
+                await WriteResponse(stream, 200, new { status = "ok", readerConnected = readers.Length > 0, readers, qrReaderConnected, qrConfigured, qrPort, sequence, version = BridgeVersion, receiptPrinterConfigured = !string.IsNullOrWhiteSpace(Config.ReceiptPrinterName) }, origin);
                 return;
             }
             if (uri.AbsolutePath == "/events")
@@ -158,12 +166,78 @@ internal static class Program
         }
     }
 
+    private static async Task HandleReceiptPrint(NetworkStream stream, StreamReader reader, Dictionary<string, string> headers, string? origin)
+    {
+        if (string.IsNullOrWhiteSpace(origin))
+        {
+            await WriteResponse(stream, 403, new { message = "FleetFlow画面から印刷してください" }, null);
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Config.ReceiptPrinterName))
+        {
+            await WriteResponse(stream, 409, new { message = "この端末にレシートプリンターが設定されていません" }, origin);
+            return;
+        }
+        if (!headers.TryGetValue("Content-Type", out var contentType) ||
+            !string.Equals(contentType.Split(';', 2)[0].Trim(), "application/json", StringComparison.OrdinalIgnoreCase) ||
+            headers.ContainsKey("Transfer-Encoding") ||
+            !headers.TryGetValue("Content-Length", out var lengthValue) ||
+            !int.TryParse(lengthValue, out var length) || length < 1 || length > 70_000)
+        {
+            await WriteResponse(stream, 400, new { message = "印刷データのサイズまたは形式が正しくありません" }, origin);
+            return;
+        }
+        ReceiptPrintRequest? request;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var body = new char[length];
+            if (await reader.ReadBlockAsync(body.AsMemory(), timeout.Token) != length)
+                throw new JsonException();
+            request = JsonSerializer.Deserialize<ReceiptPrintRequest>(body.AsSpan(), JsonOptions);
+        }
+        catch (Exception error) when (error is JsonException or OperationCanceledException or IOException)
+        {
+            await WriteResponse(stream, 400, new { message = "印刷データを確認できませんでした" }, origin);
+            return;
+        }
+        if (request?.Bitmap is null || request.RequestId == Guid.Empty || request.Bitmap.Length == 0 ||
+            request.Bitmap.Length % 60 != 0 || request.Bitmap.Length > 60 * ReceiptPrinter.MaxRows)
+        {
+            await WriteResponse(stream, 400, new { message = "印刷画像の寸法が正しくありません" }, origin);
+            return;
+        }
+        if (!await ReceiptPrintLock.WaitAsync(TimeSpan.FromSeconds(4)))
+        {
+            await WriteResponse(stream, 409, new { message = "他のレシートを印刷中です" }, origin);
+            return;
+        }
+        uint job;
+        try
+        {
+            if (!RecentPrintJobs.TryGetValue(request.RequestId, out job))
+            {
+                job = ReceiptPrinter.Print(Config.ReceiptPrinterName, request.RequestId, request.Bitmap);
+                if (RecentPrintJobs.Count >= 128) RecentPrintJobs.Remove(RecentPrintJobs.Keys.First());
+                RecentPrintJobs.Add(request.RequestId, job);
+            }
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or ArgumentException)
+        {
+            Console.Error.WriteLine($"レシート印刷: {error.Message}");
+            await WriteResponse(stream, 503, new { message = "印刷キューに送信できません。プリンターの接続を確認してください" }, origin);
+            return;
+        }
+        finally { ReceiptPrintLock.Release(); }
+        await WriteResponse(stream, 202, new { status = "queued", job }, origin);
+    }
+
     private static async Task WriteResponse(NetworkStream stream, int status, object? body, string? origin)
     {
         var payload = body is null ? [] : JsonSerializer.SerializeToUtf8Bytes(body, JsonOptions);
         var reason = status switch { 200 => "OK", 202 => "Accepted", 204 => "No Content", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed", _ => "Error" };
         var headers = new StringBuilder($"HTTP/1.1 {status} {reason}\r\nConnection: close\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {payload.Length}\r\nCache-Control: no-store\r\n");
-        if (!string.IsNullOrWhiteSpace(origin)) headers.Append($"Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\n");
+        if (!string.IsNullOrWhiteSpace(origin)) headers.Append($"Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\n");
         headers.Append("\r\n");
         await stream.WriteAsync(Encoding.ASCII.GetBytes(headers.ToString()));
         if (payload.Length > 0) await stream.WriteAsync(payload);

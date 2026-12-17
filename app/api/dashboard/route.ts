@@ -339,8 +339,8 @@ export async function GET(request: Request) {
     departments: departments.map((department) => ({ id: department.id, name: department.name, active: department.active, version: department.version, employeeCount: department._count.employees })),
     vehicles: vehiclePayload,
     spots: spots.map(({ fronts, ...spot }) => ({ ...spot, frontSpotIds: fronts.map((item) => item.frontSpotId), dedicatedVehicleName: spot.dedicatedVehicleId ? vehicleById.get(spot.dedicatedVehicleId)?.name ?? null : null, vehicle: spot.vehicle ? vehicleById.get(spot.vehicle.id) ?? null : null })),
-    trips: trips.map((trip) => ({ ...trip, employee: withEmployeeCode(trip.employee), vehicle: withVehicleCode(trip.vehicle) })),
-    nextReservations: nextReservations.map((trip) => ({ ...trip, employee: withEmployeeCode(trip.employee), vehicle: withVehicleCode(trip.vehicle) })),
+    trips: trips.map(({ returnQrToken, ...trip }) => ({ ...trip, hasReturnReceipt: Boolean(returnQrToken), employee: withEmployeeCode(trip.employee), vehicle: withVehicleCode(trip.vehicle) })),
+    nextReservations: nextReservations.map(({ returnQrToken: _returnQrToken, ...trip }) => ({ ...trip, employee: withEmployeeCode(trip.employee), vehicle: withVehicleCode(trip.vehicle) })),
     maintenances,
     system: {
       backupLatestAt: backup.latestAt,
@@ -364,7 +364,16 @@ export async function GET(request: Request) {
   }
 }
 
-async function successfulOperationResponse(input: { action: string; fuelLevel?: number | null }, replayed = false) {
+// 再送でも同じ利用を見つけられるようにし、紙には操作IDそのものを載せない。
+function receiptToken(operationId: string) {
+  const bytes = createHash("sha256").update(`fleetflow:return-receipt:${operationId}`).digest();
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.subarray(0, 16).toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function successfulOperationResponse(input: { action: string; fuelLevel?: number | null }, operationId: string, replayed = false) {
   let notice = null;
   let fuelThankYou = null;
   if ((input.action === "end" || input.action === "endMaintenance") && input.fuelLevel !== null && input.fuelLevel !== undefined && isFuelNoticeLevel(input.fuelLevel)) {
@@ -373,7 +382,8 @@ async function successfulOperationResponse(input: { action: string; fuelLevel?: 
     if (configured?.displayMode !== "NONE") notice = configured;
     if (thankYou?.enabled) fuelThankYou = thankYou;
   }
-  return NextResponse.json({ ok: true, ...(replayed ? { replayed: true } : {}), ...(notice ? { fuelReturnNotice: notice } : {}), ...(fuelThankYou ? { fuelThankYou } : {}) });
+  const receiptTrip = input.action === "start" ? await prisma.trip.findUnique({ where: { returnQrToken: receiptToken(operationId) }, select: { id: true } }) : null;
+  return NextResponse.json({ ok: true, ...(replayed ? { replayed: true } : {}), ...(notice ? { fuelReturnNotice: notice } : {}), ...(fuelThankYou ? { fuelThankYou } : {}), ...(receiptTrip ? { receiptTripId: receiptTrip.id } : {}) });
 }
 
 export async function POST(request: Request) {
@@ -391,7 +401,7 @@ export async function POST(request: Request) {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       await wait(100);
       const completed = await prisma.auditLog.findUnique({ where: { operationId }, select: { id: true } });
-      if (completed) return successfulOperationResponse(input, true);
+      if (completed) return successfulOperationResponse(input, operationId, true);
       if (!activeOperationIds.has(operationId)) break;
     }
     return NextResponse.json({ message: "同じ操作を処理中です。最新状態を再読込してください" }, { status: 409 });
@@ -399,7 +409,7 @@ export async function POST(request: Request) {
   activeOperationIds.add(operationId);
   try {
     const completed = await prisma.auditLog.findUnique({ where: { operationId }, select: { id: true } });
-    if (completed) return successfulOperationResponse(input, true);
+    if (completed) return successfulOperationResponse(input, operationId, true);
     await checkStaleReservations();
     let auditActor: { actorEmployeeId: string | null; actorName: string } = { actorEmployeeId: null, actorName: "共用端末" };
     if ("actorEmployeeId" in input && input.actorEmployeeId) {
@@ -881,6 +891,7 @@ export async function POST(request: Request) {
     if (input.action === "start") {
       const now = new Date();
       const plannedEnd = new Date(now.getTime() + input.minutes * 60_000);
+      const returnQrToken = receiptToken(operationId);
       await prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`fleet-employee:${input.employeeId}`}))::text AS employee_lock, pg_advisory_xact_lock(hashtext(${`fleet-vehicle:${input.vehicleId}`}))::text AS vehicle_lock`;
         const [vehicle, employee] = await Promise.all([tx.vehicle.findUniqueOrThrow({ where: { id: input.vehicleId } }), tx.employee.findUniqueOrThrow({ where: { id: input.employeeId } })]);
@@ -911,11 +922,11 @@ export async function POST(request: Request) {
         if (reservation) {
           const started = await tx.trip.updateMany({
             where: { id: reservation.id, version: reservation.version, status: "RESERVED" },
-            data: { status: "IN_USE", actualStart: now, ...snapshot, version: { increment: 1 } },
+            data: { status: "IN_USE", actualStart: now, returnQrToken, ...snapshot, version: { increment: 1 } },
           });
           if (started.count !== 1) throw new Error("CONFLICT");
         } else {
-          await tx.trip.create({ data: { employeeId: input.employeeId, vehicleId: input.vehicleId, plannedStart: now, plannedEnd, actualStart: now, status: "IN_USE", purpose: "", ...snapshot } });
+          await tx.trip.create({ data: { employeeId: input.employeeId, vehicleId: input.vehicleId, plannedStart: now, plannedEnd, actualStart: now, returnQrToken, status: "IN_USE", purpose: "", ...snapshot } });
         }
         await tx.auditLog.create({ data: { operationId, ...auditActor, action: "利用開始", targetType: "Vehicle", targetId: input.vehicleId, description: reservation ? "予約から利用を開始" : `${input.minutes}分の利用を開始` } });
       });
@@ -1205,12 +1216,12 @@ export async function POST(request: Request) {
     }
     markDashboardDataChanged();
     syncDashboardSnapshotVersion();
-    return successfulOperationResponse(input);
+    return successfulOperationResponse(input, operationId);
   } catch (error) {
     const duplicate = typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
     if (duplicate) {
       const completed = await prisma.auditLog.findUnique({ where: { operationId }, select: { id: true } });
-      if (completed) return successfulOperationResponse(input, true);
+      if (completed) return successfulOperationResponse(input, operationId, true);
     }
     const employeeAction = input.action === "createEmployee" || input.action === "updateEmployee" || input.action === "updateEmployeeNfc" || input.action === "rotateEmployeeQr" || input.action === "importEmployees";
     const departmentAction = input.action === "createDepartment" || input.action === "renameDepartment";

@@ -39,7 +39,7 @@ const snapshotSchema = {
 const vehicleSchema = z.object({ id, vehicleNumberId: id, name: z.string().min(1).max(100), qrToken: z.string().min(16).max(100).optional(), plateNumber: z.string().min(1).max(100), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), hasEtc: z.boolean(), hasNavigation: z.boolean(), hasWinterTires: z.boolean().default(false), hasBackMonitor: z.boolean().default(false), isKei: z.boolean().default(false), fuelCard: z.string().max(100).default(""), fuelLevel: fuelLevelSchema, active: z.boolean(), status: z.enum(["AVAILABLE", "RESERVED", "IN_USE", "MAINTENANCE"]), parkingSpotId: id.nullable(), version: z.number().int().nonnegative(), createdAt: dateTime, updatedAt: dateTime }).strict();
 // clearedを追加する前のバックアップにはないため、UIDを消して外していない割り当てとして読む。
 const nfcAssignmentSchema = z.object({ id, employeeId: id.nullable(), vehicleId: id.nullable(), nfcTagId: id, validFrom: dateTime, validTo: nullableDateTime, cleared: z.boolean().default(false), createdAt: dateTime }).strict();
-const tripSchema = z.object({ id, employeeId: id, vehicleId: id, plannedStart: dateTime, plannedEnd: dateTime, actualStart: nullableDateTime, actualEnd: nullableDateTime, ...snapshotSchema, returnSpotCode: z.string().max(100).nullable(), returnFuelLevel: fuelLevelSchema, previousFuelLevel: fuelLevelSchema, purpose: z.string().max(500).nullable(), status: z.enum(["RESERVED", "IN_USE", "COMPLETED", "CANCELLED"]), version: z.number().int().nonnegative(), createdAt: dateTime, updatedAt: dateTime }).strict();
+const tripSchema = z.object({ id, employeeId: id, vehicleId: id, plannedStart: dateTime, plannedEnd: dateTime, actualStart: nullableDateTime, actualEnd: nullableDateTime, ...snapshotSchema, returnQrToken: z.string().uuid().nullable().default(null), returnSpotCode: z.string().max(100).nullable(), returnFuelLevel: fuelLevelSchema, previousFuelLevel: fuelLevelSchema, purpose: z.string().max(500).nullable(), status: z.enum(["RESERVED", "IN_USE", "COMPLETED", "CANCELLED"]), version: z.number().int().nonnegative(), createdAt: dateTime, updatedAt: dateTime }).strict();
 const vehicleMaintenanceSchema = z.object({ id, vehicleId: id, kind: z.enum(["ON_SITE", "OFF_SITE"]), status: z.enum(["SCHEDULED", "ACTIVE", "COMPLETED", "CANCELLED"]), note: z.string().max(500).nullable(), plannedStart: dateTime, plannedEnd: nullableDateTime, actualStart: nullableDateTime, actualEnd: nullableDateTime, returnSpotCode: z.string().max(100).nullable(), version: z.number().int().nonnegative(), createdAt: dateTime, updatedAt: dateTime }).strict();
 const auditLogSchema = z.object({ id, operationId: z.string().max(100).nullable(), actorEmployeeId: id.nullable(), actorName: z.string().max(100), action: z.string().max(100), targetType: z.string().max(100), targetId: z.string().max(100), description: z.string().max(1000), createdAt: dateTime }).strict();
 
@@ -203,6 +203,7 @@ export function parseFleetBackup(value: unknown): FleetBackup {
     assertReference(vehicleIds, assignment.vehicleId, "NFC割当の車両");
     assertReference(nfcTagIds, assignment.nfcTagId, "NFCタグ");
   }
+  assertUnique(data.trips, (trip) => trip.returnQrToken, "返却レシートの識別子");
   for (const trip of data.trips) {
     assertReference(employeeIds, trip.employeeId, "利用履歴の社員");
     assertReference(vehicleIds, trip.vehicleId, "利用履歴の車両");

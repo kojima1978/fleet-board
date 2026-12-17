@@ -14,6 +14,7 @@ import { getParkingReservations, PARKING_RESERVATION_NOTICE_MINUTES } from "@/li
 import { MaintenanceSendOutBadge, ParkingReservationBadge, ParkingReservations, UpcomingMaintenances } from "./parking-reservations";
 import { resolveNfcUid } from "@/lib/resolve-nfc";
 import { resolveQrCode } from "@/lib/resolve-qr";
+import { printReturnReceipt } from "@/lib/print-return-receipt";
 import { blockingFrontSpots, canUseSpot, formatSpotLabel, isCustomerSpot, isDashedSpot, needsParkingSpotWarning, PARKING_VEHICLE_CLASS_LABELS, spotRoleTag } from "@/lib/parking-spots";
 import { ParkingSpotNotice } from "./customer-spot-notice";
 import { FrontSpotNotice } from "./front-spot-notice";
@@ -75,7 +76,7 @@ const formatTime = (value: string | Date) => jpTime.format(new Date(value));
 const formatDateTime = (value: string | Date) => jpDateTime.format(new Date(value));
 // 一覧の時刻。今日なら時刻だけ、明日なら「翌」を付け、それ以降は日付も出す。
 const formatShortTime = (value: string | Date, now: Date) => { const date = new Date(value); const days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000); return days === 0 ? formatTime(date) : days === 1 ? `翌${formatTime(date)}` : formatDateTime(date); };
-type Mutate = (body: object, success: string) => Promise<boolean>;
+type Mutate = (body: object, success: string, onSuccess?: (result: { receiptTripId?: string }) => void) => Promise<boolean>;
 const formatMinutes = (minutes: number) => minutes >= 60 ? `${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ""}` : `${minutes}分`;
 // 同じ車両の次の予約。延長できる上限と、超過が次の人へ響くかの判断に使う。
 const nextReservationFor = (trip: Trip, reservations: Trip[]) => reservations.filter((item) => item.vehicleId === trip.vehicleId).sort((a, b) => a.plannedStart.localeCompare(b.plannedStart))[0] ?? null;
@@ -408,7 +409,7 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
     },
   });
 
-  const mutate: Mutate = useCallback(async (body, success) => {
+  const mutate: Mutate = useCallback(async (body, success, onSuccess) => {
     if (pendingRef.current) return false;
     prepareOperationSound();
     pendingRef.current = true;
@@ -444,6 +445,7 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
         const thankYou = result.fuelThankYou as FuelThankYouSetting;
         setFuelNotice({ operationId, kiosk, kind: "thankYou", notice: { ...defaultFuelReturnNotice(operation.fuelLevel! as 0 | 1 | 2 | 3 | 4), displayMode: "MESSAGE", enabled: true, animated: false, audioEnabled: thankYou.audioEnabled, message: thankYou.message, version: thankYou.version, audioName: thankYou.audioName, audioUrl: thankYou.audioUrl } });
       } else if (response.ok && result.fuelReturnNotice) setFuelNotice({ operationId, notice: result.fuelReturnNotice, kiosk, kind: "notice" });
+      if (response.ok) onSuccess?.(result);
       return response.ok;
     } catch (error) {
       playNfcSound("error");
@@ -517,6 +519,14 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
     else if (trip) openEnd(trip);
     else openStart(vehicle);
   };
+  const startReturnFromReceipt = async (tripId: string) => {
+    if (view === "parking") {
+      if (!activeTrips.some((trip) => trip.id === tripId)) await load(true);
+      setMapReturnRequest({ tripId, nonce: Date.now() });
+    } else {
+      router.push(`/?${new URLSearchParams({ returnTrip: tripId })}`);
+    }
+  };
   const authenticateEmployee = (person: Employee) => {
     setAuthenticatedAt(Date.now());
     setToast({ message: employee?.id === person.id ? `${person.name}さんで認証済みです` : employee ? `利用者を${person.name}さんに切り替えました` : `${person.name}さんを認証しました`, tone: "success" });
@@ -526,6 +536,11 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
     reportActivity();
     try {
       const result = scan.kind === "nfc" ? await resolveNfcUid(scan.value) : await resolveQrCode(scan.value);
+      if (result?.kind === "returnTrip") {
+        playNfcSound("success");
+        await startReturnFromReceipt(result.id);
+        return;
+      }
       const person = result?.kind === "employee" ? activeEmployees.find((item) => item.id === result.id) : undefined;
       if (person) { playNfcSound("success"); authenticateEmployee(person); return; }
       const vehicle = result?.kind === "vehicle" ? activeVehicles.find((item) => item.id === result.id) : undefined;
@@ -604,8 +619,9 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
           const identifiedEmployee = activeEmployees.find((person) => person.id === values.employeeId);
           const { employeeId, vehicleId, minutes, employeeName, plannedStart } = values;
           const operation = { employeeId, vehicleId, minutes, actorName: employeeName, actorEmployeeId: employeeId };
+          let receiptTripId: string | undefined;
           const ok = plannedStart === null
-            ? await mutate({ action: "start", ...operation }, "利用を開始しました")
+            ? await mutate({ action: "start", ...operation }, "利用を開始しました", (result) => { receiptTripId = result.receiptTripId; })
             : await mutate({ action: "reserve", ...operation, plannedStart }, "予約を登録しました");
           if (!ok) return;
           setParkingVehicleId(null);
@@ -614,6 +630,14 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
           if (kiosk) finishKioskCheck();
           else if (!employee) selectEmployee(identifiedEmployee);
           if (plannedStart !== null) return;
+          if (kiosk && receiptTripId) {
+            try {
+              await printReturnReceipt(receiptTripId, true);
+            } catch (error) {
+              setToast({ message: `利用開始は登録済みです。${error instanceof Error && error.name === "Error" ? error.message : "レシートの送信結果を確認できませんでした"}。「利用中」の車両からレシートを再印刷できます。`, tone: "error" });
+              return;
+            }
+          }
           if (view === "timeline") {
             setStayOnTimeline(false);
             setStartContext({ vehicleId, employeeId });
@@ -772,6 +796,18 @@ function TripExtend({ trip, reservations, mutate, actorName, buttonClassName, co
 
 // 利用中の車の詳細。駐車場の配置図とタイムラインの利用中の帯から開く。置き場所は画面ごとに className で変える。
 function ActiveTripPopover({ trip, reservations, mutate, actorName, onReturn, onClose, className }: { trip: Trip; reservations: Trip[]; mutate: Mutate; actorName: string; onReturn: () => void; onClose: () => void; className?: string }) {
+  const [printing, setPrinting] = useState(false);
+  const [printMessage, setPrintMessage] = useState("");
+  const reprint = async () => {
+    setPrinting(true);
+    setPrintMessage("");
+    try {
+      await printReturnReceipt(trip.id);
+      setPrintMessage("レシートを印刷キューに送りました");
+    } catch (error) {
+      setPrintMessage(error instanceof Error && error.name === "Error" ? error.message : "プリンター連携を確認してください");
+    } finally { setPrinting(false); }
+  };
   const now = Date.now();
   const end = new Date(trip.plannedEnd).getTime();
   const overdue = end < now;
@@ -804,6 +840,10 @@ function ActiveTripPopover({ trip, reservations, mutate, actorName, onReturn, on
         </div>
       </div>}
     </TripExtend>
+    {trip.hasReturnReceipt ? <div className="mt-2 flex flex-wrap items-center gap-2">
+      <Button type="button" variant="ghost" className="text-xs" disabled={printing} onClick={() => void reprint()}><Printer className="size-4" />{printing ? "送信中…" : "レシートを再印刷"}</Button>
+      {printMessage ? <p role="status" className="text-xs text-slate-700">{printMessage}</p> : null}
+    </div> : null}
     <button type="button" aria-label="利用状況を閉じる" onClick={onClose} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"><X className="size-4" /></button>
   </div>;
 }
@@ -1686,12 +1726,15 @@ function ParkingReturnDialog({ spot, spots, trips: allTrips, vehicles, submittin
     try {
       const result = scan.kind === "nfc" ? await resolveNfcUid(scan.value) : await resolveQrCode(scan.value);
       const vehicle = result?.kind === "vehicle" ? vehicles.find((item) => item.id === result.id) : undefined;
-      const activeTrip = vehicle ? allTrips.find((item) => item.vehicleId === vehicle.id) : undefined;
+      const activeTrip = result?.kind === "returnTrip"
+        ? allTrips.find((item) => item.id === result.id)
+        : vehicle ? allTrips.find((item) => item.vehicleId === vehicle.id) : undefined;
+      const scannedVehicle = vehicle ?? activeTrip?.vehicle;
       const trip = activeTrip ? trips.find((item) => item.id === activeTrip.id) : undefined;
       playNfcSound(trip ? "success" : "error");
-      if (!vehicle) { setTripId(""); setNfcError(scan.kind === "nfc" ? "登録されていない車両タグです" : "登録されていない車両QRです"); return; }
-      if (!activeTrip) { setTripId(""); setNfcError(`${vehicle.name}は現在利用中ではありません`); return; }
-      if (!trip) { setTripId(""); setNfcError(`${vehicle.name}は${formatSpotLabel(spot)}へ返却できません`); return; }
+      if (!scannedVehicle) { setTripId(""); setNfcError(result?.kind === "returnTrip" ? "最新情報に更新してレシートを読み直してください" : scan.kind === "nfc" ? "登録されていない車両タグです" : "登録されていない車両QRです"); return; }
+      if (!activeTrip) { setTripId(""); setNfcError(`${scannedVehicle.name}は現在利用中ではありません`); return; }
+      if (!trip) { setTripId(""); setNfcError(`${scannedVehicle.name}は${formatSpotLabel(spot)}へ返却できません`); return; }
       setTripId(trip.id); setNfcError("");
     } catch (error) { playNfcSound("error"); setTripId(""); setNfcError(error instanceof Error ? error.message : "タグ・QRコードを確認できませんでした"); }
   });
@@ -1736,7 +1779,7 @@ function ParkingReturnDialog({ spot, spots, trips: allTrips, vehicles, submittin
             <div className="flex items-center gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-blue-600"><QrCode className="size-6 animate-pulse" /></span>
               <div>
-                <p className="text-sm font-black text-blue-800">車両タグまたは車両QRを読み取ってください</p>
+                <p className="text-sm font-black text-blue-800">車両タグ・車両QR・レシートQRを読み取ってください</p>
                 <p className={cn("text-xs", bridgeStatus === "ready" ? "font-bold text-slate-600" : "text-blue-600")}>{scannerBridgeStatusText(bridgeStatus)}</p>
               </div>
             </div>

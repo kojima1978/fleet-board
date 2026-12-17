@@ -1,6 +1,6 @@
 import type { NfcResolution } from "@/lib/resolve-nfc";
 
-export async function resolveQrCode(value: string): Promise<NfcResolution | null> {
+export async function resolveQrCode(value: string): Promise<NfcResolution | { kind: "returnTrip"; id: string } | null> {
   const response = await fetch("/api/qr/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) });
   if (response.status === 404) return null;
   if (!response.ok) {

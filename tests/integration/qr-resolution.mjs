@@ -70,6 +70,68 @@ assert.notEqual(rotatedVehicle.qrCode, previousVehicleQr, "車両QR再発行で�
 assert.equal((await resolve(previousVehicleQr)).response.status, 404, "車両の旧QRは再発行後に無効になる");
 assert.equal((await resolve(rotatedVehicle.qrCode)).response.status, 200, "車両の新QRは再発行後に利用できる");
 
+const post = async (path, input, requestOrigin = origin) => {
+  const response = await fetch(`${appUrl}${path}`, {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: requestOrigin },
+    body: JSON.stringify(input),
+  });
+  return { status: response.status, body: await response.json() };
+};
+const readDashboard = async () => {
+  const response = await fetch(`${appUrl}/api/dashboard`);
+  assert.equal(response.status, 200);
+  return response.json();
+};
+const testVehicle = vehicleDashboard.vehicles.find((item) => item.active && item.status === "AVAILABLE" && item.parkingSpotId);
+assert.ok(testVehicle, "出庫テスト用の駐車中車両がある");
+const setFuel = await post("/api/dashboard", {
+  action: "setFuelLevel", operationId: crypto.randomUUID(), vehicleId: testVehicle.id,
+  version: testVehicle.version, fuelLevel: 6, // 3/8
+});
+assert.equal(setFuel.status, 200, JSON.stringify(setFuel.body));
+const operation = { action: "start", operationId: crypto.randomUUID(), employeeId: employee.id, vehicleId: testVehicle.id, minutes: 60 };
+const start = await post("/api/dashboard", operation);
+assert.equal(start.status, 200, JSON.stringify(start.body));
+assert.ok(start.body.receiptTripId);
+const replay = await post("/api/dashboard", operation);
+assert.equal(replay.status, 200);
+assert.equal(replay.body.receiptTripId, start.body.receiptTripId, "再送で同じ利用のレシートを取得できる");
+assert.equal((await post("/api/trips/receipt", { tripId: start.body.receiptTripId }, "http://evil.example")).status, 403);
+const receipt = await post("/api/trips/receipt", { tripId: start.body.receiptTripId });
+assert.equal(receipt.status, 200);
+assert.notEqual(receipt.body.token, operation.operationId);
+assert.equal(receipt.body.suggestRefuel, true, "3/8はレシートに給油のお願いを載せる");
+assert.equal(receipt.body.plateNumber, testVehicle.plateNumber);
+assert.equal((Date.parse(receipt.body.plannedEnd) - Date.parse(receipt.body.actualStart)) / 60000, 60);
+const receiptQr = `FLEETFLOW:R:${receipt.body.token.toUpperCase()}`;
+assert.deepEqual((await resolve(receiptQr)).body, { kind: "returnTrip", id: start.body.receiptTripId });
+
+const returnStarted = async (tripId) => {
+  const active = await readDashboard();
+  const trip = active.trips.find((row) => row.id === tripId);
+  assert.equal(trip?.hasReturnReceipt, true);
+  assert.equal("returnQrToken" in trip, false);
+  const result = await post("/api/dashboard", {
+    action: "end", operationId: crypto.randomUUID(),
+    tripId, tripVersion: trip.version, vehicleId: testVehicle.id, vehicleVersion: trip.vehicle.version,
+    spotId: testVehicle.parkingSpotId,
+    fuelLevel: 2, // 1/2
+  });
+  assert.equal(result.status, 200, JSON.stringify(result.body));
+};
+await returnStarted(start.body.receiptTripId);
+assert.equal((await resolve(receiptQr)).response.status, 409, "返却済みのレシートは無効になる");
+assert.equal((await post("/api/trips/receipt", { tripId: start.body.receiptTripId })).status, 409);
+
+const nextStart = await post("/api/dashboard", { ...operation, operationId: crypto.randomUUID() });
+assert.equal(nextStart.status, 200, JSON.stringify(nextStart.body));
+assert.notEqual(nextStart.body.receiptTripId, start.body.receiptTripId);
+const nextReceipt = await post("/api/trips/receipt", { tripId: nextStart.body.receiptTripId });
+assert.equal(nextReceipt.status, 200);
+assert.equal(nextReceipt.body.suggestRefuel, false, "1/2はレシートに給油のお願いを載せない");
+assert.equal((await resolve(receiptQr)).response.status, 409, "同じ車両の次の利用にも旧レシートは使えない");
+await returnStarted(nextStart.body.receiptTripId);
+
 const mailStatus = await fetch(`${appUrl}/api/qr/email`);
 assert.equal(mailStatus.status, 200);
 const mailConfiguration = await mailStatus.json();
@@ -81,4 +143,4 @@ if (!mailConfiguration.configured) {
   assert.equal(unavailableMail.status, 503, "SMTP未設定時は送信せず案内する");
 }
 
-console.log("QR integration passed: employee, vehicle, SVG, employee/vehicle rotation, mail status, invalid code and cross-origin rejection");
+console.log("QR integration passed: employee, vehicle, SVG, rotation, return receipt, stale receipt rejection, mail status and cross-origin rejection");

@@ -20,6 +20,7 @@ export type Trip = {
   id: string; employeeId: string; vehicleId: string; plannedStart: string; plannedEnd: string;
   actualStart: string | null; actualEnd: string | null; status: "RESERVED" | "IN_USE" | "COMPLETED" | "CANCELLED";
   purpose: string | null; returnSpotCode: string | null; returnFuelLevel: number | null; version: number;
+  hasReturnReceipt?: boolean;
   employee: Employee; vehicle: Vehicle;
 };
 // 整備の記録。ACTIVEのOFF_SITEは車検・修理で外出中で、車両のparkingSpotIdは空ける（以前の仕様で外出した車両は区画を持ったまま）。plannedEndは戻り予定。
