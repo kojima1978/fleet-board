@@ -22,7 +22,7 @@ import { RESERVATION_GRACE_MINUTES } from "@/lib/reservations";
 import { formatFuelLevel, fuelLevelEighths, fuelTone, needsReturnFuelReminder } from "@/lib/fuel-level";
 import { scannerBridgeStatusText, useNfcBridge, useNfcBridgeHealth, useQrBridgeHealth, useScannerBridge, type NfcBridgeStatus, type ScannerEvent } from "@/lib/use-nfc-bridge";
 import { useKioskIdle, useKioskUserTimeout } from "@/lib/use-kiosk-idle";
-import { playNfcSound, prepareOperationSound } from "@/lib/nfc-sound";
+import { playFuelLevelChangeSound, playNfcSound, prepareOperationSound } from "@/lib/nfc-sound";
 import { FuelLevelLabel, FuelLevelPicker, FuelReminder } from "./fuel-controls";
 export { FuelLevelLabel, FuelReminder } from "./fuel-controls";
 import { clearSavedEmployee, forgetPersistentEmployee, readSavedEmployee, saveEmployee } from "@/lib/employee-session";
@@ -438,7 +438,11 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
       const returnedWithFuelLevel = response.ok && (operation.action === "end" || operation.action === "endMaintenance") && !!operation.vehicleId && typeof operation.fuelLevel === "number";
       const refueled = returnedWithFuelLevel && wasRefueled(previousFuelLevel, operation.fuelLevel!);
       setToast({ message: response.ok ? success : result.message, tone: response.ok ? "success" : "error" });
-      playNfcSound(response.ok ? "complete" : "error");
+      if (!response.ok) playNfcSound("error");
+      else if (operation.action === "start") playNfcSound("tripStarted");
+      else if (operation.action === "end") playNfcSound("tripReturned");
+      else if (operation.action === "setFuelLevel" && typeof operation.fuelLevel === "number") playFuelLevelChangeSound(previousFuelLevel, operation.fuelLevel);
+      else playNfcSound("complete");
       await load(true);
       if (returnedWithFuelLevel) setFuelWaveRequest({ vehicleId: operation.vehicleId!, nonce: Date.now() });
       if (refueled && result.fuelThankYou) {

@@ -1,8 +1,9 @@
 "use client";
 
-// 読み取りと操作結果を短い電子音で知らせる。
+// 読み取りと操作結果を短い効果音で知らせる。
 // ブラウザーの自動再生制限により、画面を一度も操作していないと鳴らないことがある。
 import { isNfcSoundEnabled } from "./device-mode";
+import { fuelLevelEighths } from "./fuel-level";
 import { beginOperationSound, endOperationSound } from "./guidance-audio-priority";
 
 let context: AudioContext | null = null;
@@ -12,6 +13,16 @@ const TONES = {
   complete: [[660, 0], [830, 0.12], [1047, 0.24]],
   error: [[440, 0], [330, 0.15]],
 } as const;
+
+const SOUND_FILES = {
+  fuelIncreased: "/audio/fuel-level-increased.mp3",
+  fuelDecreased: "/audio/fuel-level-decreased.mp3",
+  tripStarted: "/audio/vehicle-departure.mp3",
+  tripReturned: "/audio/vehicle-return.mp3",
+} as const;
+type RecordedSound = keyof typeof SOUND_FILES;
+type OperationSound = keyof typeof TONES | RecordedSound;
+const soundBuffers: Partial<Record<RecordedSound, Promise<AudioBuffer>>> = {};
 
 export function prepareOperationSound() {
   if (typeof window === "undefined" || typeof window.AudioContext !== "function" || !isNfcSoundEnabled()) return null;
@@ -24,12 +35,64 @@ export function prepareOperationSound() {
   }
 }
 
-export function playNfcSound(kind: keyof typeof TONES) {
+export function playNfcSound(kind: OperationSound) {
   const audio = prepareOperationSound();
   if (!audio) return;
-  if (audio.state === "running") playTone(audio, kind);
+  const play = () => {
+    if (kind === "success" || kind === "complete" || kind === "error") playTone(audio, kind);
+    else void playRecordedSound(audio, kind);
+  };
+  if (audio.state === "running") play();
   else if (navigator.userActivation?.isActive) {
-    void audio.resume().then(() => playTone(audio, kind)).catch(() => {});
+    void audio.resume().then(play).catch(() => {});
+  }
+}
+
+export function playFuelLevelChangeSound(previous: number | null | undefined, next: number) {
+  if (previous == null) {
+    playNfcSound("complete");
+    return;
+  }
+  const difference = fuelLevelEighths(next) - fuelLevelEighths(previous);
+  if (difference > 0) playNfcSound("fuelIncreased");
+  else if (difference < 0) playNfcSound("fuelDecreased");
+  else playNfcSound("complete");
+}
+
+async function playRecordedSound(audio: AudioContext, kind: RecordedSound) {
+  if (!isNfcSoundEnabled()) return;
+  let source: AudioBufferSourceNode | undefined;
+  let cancelled = false;
+  const stop = () => {
+    cancelled = true;
+    source?.disconnect();
+  };
+  if (!beginOperationSound(stop)) return;
+  const finish = () => {
+    endOperationSound(stop);
+    stop();
+  };
+
+  try {
+    const pendingBuffer = soundBuffers[kind] ??= fetch(SOUND_FILES[kind]).then(async (response) => {
+      if (!response.ok) throw new Error(`効果音を読み込めませんでした: ${SOUND_FILES[kind]}`);
+      return audio.decodeAudioData(await response.arrayBuffer());
+    }).catch((error) => {
+      delete soundBuffers[kind];
+      throw error;
+    });
+    const buffer = await pendingBuffer;
+    if (cancelled || !isNfcSoundEnabled()) {
+      finish();
+      return;
+    }
+    source = audio.createBufferSource();
+    source.buffer = buffer;
+    source.onended = finish;
+    source.connect(audio.destination);
+    source.start();
+  } catch {
+    finish();
   }
 }
 
