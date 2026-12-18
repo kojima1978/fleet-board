@@ -134,6 +134,64 @@ git pull origin main
 & '.\FleetFlow Production Health Check.cmd'
 ```
 
+## 本番でレシート印刷とQR返却を有効にする
+
+FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口のWindows端末で作業します。同じPCで運用する場合は、両方の手順をそのPCで行います。入口の端末では、普段FleetFlowを使うWindowsユーザーで作業します。
+
+### 1. FleetFlowを本番サーバーで更新する
+
+1. 利用者へ作業時間を知らせ、本番用の `fleet-board` フォルダーをPowerShellで開きます。`git status --short --branch` で `main` を使用していることを確認します。変更ファイルが表示されたら、内容を確認してから進みます。
+2. 次を実行し、レシート機能を含むコミット `24ad306` が取り込まれていることを確認します。
+
+   ```powershell
+   git pull --ff-only origin main
+   if ($LASTEXITCODE -ne 0) { throw 'main の取得に失敗しました。' }
+   git merge-base --is-ancestor 24ad306 HEAD
+   if ($LASTEXITCODE -ne 0) { throw 'レシート機能のコミットを確認できません。' }
+   & '.\FleetFlow Production Update.cmd' -NoUi
+   if ($LASTEXITCODE -ne 0) { throw '本番更新に失敗しました。更新ログを確認してください。' }
+   & '.\FleetFlow Production Health Check.cmd' -NoUi
+   ```
+
+3. 更新コマンドが作成するDBバックアップと、更新後の健全性チェックの結果を確認します。`http://localhost:3035/api/health` の `schemaVersion` は `20261204100000_add_trip_return_qr` またはそれ以降になります。通常使う本番URLからも画面が開くことを確認します。
+
+### 2. TM-T88VIを入口のWindows端末に登録する
+
+1. TM-T88VIに80mm幅の感熱ロール紙を入れ、電源とUSBを接続します。必要に応じて、Windowsに対応する **EPSON Advanced Printer Driver（APD Ver.6）** のTM-T88VI用を導入し、USB接続の印刷キューを作成します。 [エプソンのWindows用ドライバー](https://www.epson.jp/products/receiptprinter/develop/driver.htm)
+2. Windowsの「プリンターとスキャナー」でTM-T88VIの印刷設定を開き、用紙幅を80mmに合わせます。TM-T88VI Utilityの動作テスト、またはWindowsのテスト印刷で、紙が出ることを確かめます。FleetFlowの自動カットは最後の通しテストで確認します。 [TM-T88VI Utilityの動作テスト](https://www2.epson.jp/dl_soft/file/27132/TM-T88VI_Utility_jpn.pdf#page=55)
+3. Windowsに表示される印刷キュー名を控えます。開発PCでは `EPSON TM-T88VI Receipt` でした。本番端末では登録された名前を使用します。
+
+### 3. QK30-UとFleetFlowの連携ソフトを設定する
+
+1. 入口の端末に **Active USB-COMポートドライバー** を導入し、QK30-Uを **USB-COMモード** に設定します。読取データの終端は **CRまたはCR/LF**、通信速度はBridgeの初期値である **9600bps** に合わせます。デバイス マネージャーの「ポート（COMとLPT）」で実機のCOM番号を確認します。モードや終端を変更する場合は、メーカーの取扱説明書に沿って設定します。 [QK30-Uの取扱説明書とドライバー](https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/)
+2. 入口のブラウザーで、日常利用する本番のFleetFlowを開きます。「設定 → NFC・QR 接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行します。連携ソフトが入っている端末でも、アプリ更新後のツールを実行して **Bridge 1.3.0以降** に更新します。
+3. `%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` で、既存の項目を残したまま `receiptPrinterName` にWindowsの印刷キュー名を設定します。QK30-Uの自動検出が効かない場合は `qrComPort` に実機の番号（例 `COM3`）を設定し、`qrBaudRate` を実機の通信速度に合わせます。
+4. 同じフォルダーの `FleetFlow NFC-QR Restart.cmd` で連携ソフトを再起動します。FleetFlowの「この端末の使い方」で **共用端末** を選びます。
+
+印刷キュー名だけをPowerShellで設定する場合は、入口の端末で次を実行します。
+
+```powershell
+$printerName = 'EPSON TM-T88VI Receipt' # この端末で表示されるキュー名に置き換える
+Get-Printer -Name $printerName -ErrorAction Stop | Out-Null
+$bridgeDir = Join-Path $env:LOCALAPPDATA 'FleetFlow\NfcBridge'
+$configPath = Join-Path $bridgeDir 'bridge.json'
+$config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+$config | Add-Member -NotePropertyName receiptPrinterName -NotePropertyValue $printerName -Force
+$config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8
+& (Join-Path $bridgeDir 'FleetFlow NFC-QR Restart.cmd')
+```
+
+入口の端末で [連携ソフトの状態](http://127.0.0.1:17831/health) を開き、`version` が1.3.0以降、`qrReaderConnected` と `receiptPrinterConfigured` が `true` であることを確認します。`qrPort` はWindowsで確認した番号と一致します。`receiptPrinterConfigured` はキュー名が設定されていることを示します。実際の印字は次の手順で確認します。
+
+### 4. 印刷から返却まで確認する
+
+1. 本番で試験利用を記録してよい車両と社員を選び、ガソリン残量を3/8に設定します。
+2. 入口の共用端末で「今すぐ利用」を確定します。80mmレシートが1枚自動で印刷・カットされ、返却予定、返却用QR、「給油のお願い」が上から順に印字されることを確認します。
+3. 駐車場画面を開き、印刷したQRをQK30-Uで読み取ります。試験車両が選ばれ、返却先の区画を選ぶ案内が出たら、実際に停めた区画を選びます。ガソリン残量を確認して返却を確定します。
+4. 車両が配置図の選択区画に戻り、利用可能になったことを確認します。同じレシートを再度読んで、返却済みの利用が開かないことも確認します。
+
+QRが反応しない場合は、WindowsのCOMポートとBridgeの `qrReaderConnected` を確認します。印刷が出ない場合は、プリンターの電源・紙・カバー・Windowsの印刷キューを確認し、「利用中」の該当車両から「レシートを再印刷」を使います。利用開始の登録は保持されます。
+
 ## 日常の起動・停止・状態確認
 
 エクスプローラーから次のファイルをダブルクリックできます。PowerShellでは、ファイル名に空白があるため`&`と引用符を付けます。
