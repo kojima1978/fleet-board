@@ -138,16 +138,28 @@ git pull origin main
 
 FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口のWindows端末で作業します。同じPCで運用する場合は、両方の手順をそのPCで行います。入口の端末では、普段FleetFlowを使うWindowsユーザーで作業します。
 
+### 社員QRの直接印刷だけを追加する場合
+
+社員QRの直接印刷は、出庫レシートと同じBridgeとWindowsの印刷キューを使います。入口の端末で[連携ソフトの状態](http://127.0.0.1:17831/health)を開き、`version` と `receiptPrinterConfigured` を確認します。
+
+| 入口端末の状態 | 必要な作業 |
+| --- | --- |
+| Bridgeが1.3.0以降で、`receiptPrinterConfigured` が `true`。出庫レシートを印刷できる | 手順1でFleetFlowを更新します。既存のBridgeと印刷キューを使えます。 |
+| Bridgeが1.3.0未満、または未導入 | 手順1でFleetFlowを更新した後、手順3のセットアップツールで入口端末のBridgeを更新・導入します。印刷キュー名を設定し、Bridgeを再起動します。 |
+| Bridgeが1.3.0以降で、`receiptPrinterConfigured` が `false` | FleetFlowを更新し、手順3に沿って `bridge.json` の `receiptPrinterName` にTM-T88VIのWindows印刷キュー名を設定して、Bridgeを再起動します。 |
+
+更新後は「設定 → 社員 → 対象社員のQR → TM-T88VIで印刷」で、氏名・社員番号・QRが印字された紙を1枚出力できます。
+
 ### 1. FleetFlowを本番サーバーで更新する
 
 1. 利用者へ作業時間を知らせ、本番用の `fleet-board` フォルダーをPowerShellで開きます。`git status --short --branch` で `main` を使用していることを確認します。変更ファイルが表示されたら、内容を確認してから進みます。
-2. 次を実行し、レシート機能を含むコミット `24ad306` が取り込まれていることを確認します。
+2. 次を実行し、出庫レシートと社員QRの直接印刷を含むコミット `45095ad` が取り込まれていることを確認します。
 
    ```powershell
    git pull --ff-only origin main
    if ($LASTEXITCODE -ne 0) { throw 'main の取得に失敗しました。' }
-   git merge-base --is-ancestor 24ad306 HEAD
-   if ($LASTEXITCODE -ne 0) { throw 'レシート機能のコミットを確認できません。' }
+   git merge-base --is-ancestor 45095ad HEAD
+   if ($LASTEXITCODE -ne 0) { throw '社員QRの直接印刷を含むコミットを確認できません。' }
    & '.\FleetFlow Production Update.cmd' -NoUi
    if ($LASTEXITCODE -ne 0) { throw '本番更新に失敗しました。更新ログを確認してください。' }
    & '.\FleetFlow Production Health Check.cmd' -NoUi
@@ -164,7 +176,7 @@ FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口の
 ### 3. QK30-UとFleetFlowの連携ソフトを設定する
 
 1. 入口の端末に **Active USB-COMポートドライバー** を導入し、QK30-Uを **USB-COMモード** に設定します。読取データの終端は **CRまたはCR/LF**、通信速度はBridgeの初期値である **9600bps** に合わせます。デバイス マネージャーの「ポート（COMとLPT）」で実機のCOM番号を確認します。モードや終端を変更する場合は、メーカーの取扱説明書に沿って設定します。 [QK30-Uの取扱説明書とドライバー](https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/)
-2. 入口のブラウザーで、日常利用する本番のFleetFlowを開きます。「設定 → NFC・QR 接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行します。連携ソフトが入っている端末でも、アプリ更新後のツールを実行して **Bridge 1.3.0以降** に更新します。
+2. Bridgeが未導入か1.3.0未満の場合は、入口のブラウザーで日常利用する本番のFleetFlowを開きます。「設定 → NFC・QR 接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行して **Bridge 1.3.0以降** を導入します。
 3. `%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` で、既存の項目を残したまま `receiptPrinterName` にWindowsの印刷キュー名を設定します。QK30-Uの自動検出が効かない場合は `qrComPort` に実機の番号（例 `COM3`）を設定し、`qrBaudRate` を実機の通信速度に合わせます。
 4. 同じフォルダーの `FleetFlow NFC-QR Restart.cmd` で連携ソフトを再起動します。FleetFlowの「この端末の使い方」で **共用端末** を選びます。
 
