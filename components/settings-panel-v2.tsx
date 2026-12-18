@@ -2,11 +2,12 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CarFront, Check, Download, FileJson, Mail, MapPin, Nfc, Pencil, Plus, Power, QrCode, RotateCcw, Search, Send, Upload, UserRound, Wrench, X } from "lucide-react";
+import { CarFront, Check, Download, FileJson, Mail, MapPin, Nfc, Pencil, Plus, Power, Printer, QrCode, RotateCcw, Search, Send, Upload, UserRound, Wrench, X } from "lucide-react";
 import type { DashboardData, Employee, ParkingSpot, Vehicle } from "@/lib/types";
 import { canUseSpot, formatSpotLabel, matchesParkingVehicleClass, PARKING_VEHICLE_CLASS_LABELS } from "@/lib/parking-spots";
 import { ParkingSpotNotice } from "./customer-spot-notice";
 import { normalizeNfcUid, sameNfcUid } from "@/lib/nfc";
+import { printEmployeeQr } from "@/lib/print-employee-qr";
 import { isLightVehicleColor, VEHICLE_COLORS, vehicleColorName, vehicleIconStyle } from "@/lib/vehicle-colors";
 import { isRecordCode, normalizeRecordCode, RECORD_CODE_EXAMPLES, recordCodeMessage, sanitizeRecordCodeInput } from "@/lib/record-codes";
 import { nfcBridgeStatusText, useNfcBridge } from "@/lib/use-nfc-bridge";
@@ -1726,11 +1727,25 @@ function QrPreviewDialog({
   onClose: () => void;
 }) {
   const [sending, setSending] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [qrRevision, setQrRevision] = useState(0);
   const [message, setMessage] = useState("");
+  const busy = sending || printing;
   const imageUrl = `/api/qr/${owner.kind}/${encodeURIComponent(owner.id)}?v=${owner.version ?? 0}-${qrRevision}`;
+  const print = async () => {
+    setPrinting(true);
+    setMessage("");
+    try {
+      await printEmployeeQr(owner, imageUrl);
+      setMessage("社員QRを印刷キューに送りました");
+    } catch (error) {
+      setMessage(error instanceof Error && error.name === "Error" ? error.message : "印刷結果を確認できません。プリンターと印刷キューを確認してください");
+    } finally {
+      setPrinting(false);
+    }
+  };
   const sendMail = async () => {
     setSending(true);
     setMessage("");
@@ -1765,7 +1780,7 @@ function QrPreviewDialog({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={`${owner.name}のQRコード`} className="w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label={`${owner.name}のQRコード`} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-center shadow-2xl">
         <div className="flex items-start justify-between text-left">
           <div>
             <p className="text-xs font-bold text-violet-600">{owner.kind === "employee" ? "社員" : "車両"}QRコード</p>
@@ -1781,8 +1796,12 @@ function QrPreviewDialog({
         <p className="mt-3 text-xs text-slate-500">番号を変更してもこのQRコードは変わりません。複製物は識別用として同じ働きをします。</p>
         {owner.kind === "employee" ? (
           <div className="mt-4 space-y-2 text-left">
+            <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void print()}>
+              <Printer className="size-4" />
+              {printing ? "印刷キューへ送信中…" : "TM-T88VIで印刷"}
+            </Button>
             {owner.email ? (
-              <Button className="w-full" disabled={sending} onClick={() => void sendMail()}>
+              <Button className="w-full" disabled={busy} onClick={() => void sendMail()}>
                 <Send className="size-4" />
                 {sending ? "送信中…" : `${owner.email}へ送信`}
               </Button>
@@ -1807,7 +1826,7 @@ function QrPreviewDialog({
             <div className="border-t border-slate-200 p-3">
               <p className="mb-3 text-xs leading-5 text-slate-500">紛失・破損・誤送信時だけ使用します。通常の表示・保存では再発行は不要です。</p>
               {!confirmRotate ? (
-                <button type="button" disabled={sending} onClick={() => setConfirmRotate(true)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-xs font-bold text-rose-700 hover:bg-rose-50">
+                <button type="button" disabled={busy} onClick={() => setConfirmRotate(true)} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white text-xs font-bold text-rose-700 hover:bg-rose-50">
                   <RotateCcw className="size-4" />
                   紛失・破損のため再発行
                 </button>
@@ -1815,8 +1834,8 @@ function QrPreviewDialog({
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
                   <p className="text-xs font-bold text-rose-800">旧QRは直ちに使えなくなります。貼付済み・配布済みのQRもすべて無効になります。</p>
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    <Button variant="ghost" disabled={sending} onClick={() => setConfirmRotate(false)}>戻る</Button>
-                    <Button variant="danger" disabled={sending} onClick={() => void rotate()}>{sending ? "処理中…" : "再発行する"}</Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => setConfirmRotate(false)}>戻る</Button>
+                    <Button variant="danger" disabled={busy} onClick={() => void rotate()}>{sending ? "処理中…" : "再発行する"}</Button>
                   </div>
                 </div>
               )}
