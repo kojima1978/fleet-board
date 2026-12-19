@@ -22,14 +22,18 @@ export async function readReceiptResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-export async function hasReceiptPrinter() {
+export async function readReceiptPrinterConfiguration() {
   try {
     const response = await fetch(`${NFC_BRIDGE_URL}/health`, { cache: "no-store", signal: AbortSignal.timeout(2500) });
     const status = await readReceiptResponse<{ receiptPrinterConfigured?: boolean }>(response);
-    return status.receiptPrinterConfigured === true;
+    return status.receiptPrinterConfigured;
   } catch {
     throw new Error("印刷用の連携ソフトに接続できません");
   }
+}
+
+export async function hasReceiptPrinter() {
+  return await readReceiptPrinterConfiguration() === true;
 }
 
 export async function queueReceipt(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D, requestId = createOperationId()) {
@@ -46,4 +50,16 @@ export async function queueReceipt(canvas: HTMLCanvasElement, context: CanvasRen
     signal: AbortSignal.timeout(8000),
   });
   await readReceiptResponse<{ status: "queued" }>(response);
+}
+
+export async function printTestReceipt() {
+  if (!await hasReceiptPrinter()) throw new Error("この端末にレシートプリンターが設定されていません");
+  const { canvas, context } = createReceiptCanvas(195);
+  context.font = '700 30px "Yu Gothic", Meiryo, sans-serif';
+  context.fillText("FleetFlow テスト印刷", RECEIPT_WIDTH / 2, 55, 432);
+  context.fillRect(24, 78, RECEIPT_WIDTH - 48, 2);
+  context.font = '400 23px "Yu Gothic", Meiryo, sans-serif';
+  context.fillText("用紙の印字とカットをご確認ください", RECEIPT_WIDTH / 2, 118, 432);
+  context.fillText(new Date().toLocaleString("ja-JP"), RECEIPT_WIDTH / 2, 158, 432);
+  await queueReceipt(canvas, context);
 }
