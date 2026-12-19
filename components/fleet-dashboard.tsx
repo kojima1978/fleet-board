@@ -441,6 +441,7 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
       if (!response.ok) playNfcSound("error");
       else if (operation.action === "start" || operation.action === "moveVehicle") playNfcSound("vehicleHorn");
       else if (operation.action === "end") playNfcSound("tripReturned");
+      else if (operation.action === "reserve") playNfcSound("reservationCreated");
       else if (operation.action === "setFuelLevel" && typeof operation.fuelLevel === "number") playFuelLevelChangeSound(previousFuelLevel, operation.fuelLevel);
       else playNfcSound("complete");
       await load(true);

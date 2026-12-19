@@ -19,6 +19,7 @@ const SOUND_FILES = {
   fuelDecreased: "/audio/fuel-level-decreased.mp3",
   vehicleHorn: "/audio/vehicle-departure.mp3",
   tripReturned: "/audio/vehicle-return.mp3",
+  reservationCreated: "/audio/reservation-created.mp3",
 } as const;
 type RecordedSound = keyof typeof SOUND_FILES;
 type OperationSound = keyof typeof TONES | RecordedSound;
