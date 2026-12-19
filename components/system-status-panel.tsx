@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AlertTriangle, Check, ChevronRight, Database, DatabaseBackup, Nfc, Printer, QrCode, Server, Sparkles } from "lucide-react";
 import type { HeaderSyncState } from "./app-header";
 import type { NfcBridgeStatus, QrBridgeStatus } from "@/lib/use-nfc-bridge";
 import { setMinionAnimationEnabled, useMinionAnimationEnabled } from "@/lib/device-mode";
-import { printTestReceipt, readReceiptPrinterConfiguration } from "@/lib/receipt-printer";
+import { printTestReceipt, receiptPrinterDetails, useReceiptPrinterStatus } from "@/lib/receipt-printer";
 import { Button, cn } from "./ui";
 
 type SystemInfo = {
@@ -42,35 +42,10 @@ export function SystemStatusPanel({ system, syncState, nfcStatus, qrStatus }: { 
     </section><section aria-labelledby="display-settings-title" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 px-4 py-3 sm:px-5"><h3 id="display-settings-title" className="text-sm font-black text-slate-900">この端末の表示設定</h3><p className="mt-0.5 text-xs text-slate-500">端末の性能や設置場所に合わせて変更できます</p></div><div className="flex min-h-[72px] items-center gap-3 px-4 py-3 sm:px-5"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Sparkles className="size-5" /></span><div className="mr-auto min-w-0"><p className="text-sm font-black text-slate-900">駐車場3Dアニメーション</p><p className="mt-0.5 text-xs text-slate-500">配置図の外周を走るキャラクターを表示します</p></div><button type="button" role="switch" aria-checked={minionAnimationEnabled} onClick={() => setMinionAnimationEnabled(!minionAnimationEnabled)} className={cn("flex min-h-9 w-24 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-bold transition", minionAnimationEnabled ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50")}><span className={cn("relative h-4 w-7 shrink-0 rounded-full", minionAnimationEnabled ? "bg-blue-600" : "bg-slate-200")}><span className={cn("absolute top-0.5 size-3 rounded-full bg-white shadow-sm transition", minionAnimationEnabled ? "left-[14px]" : "left-0.5")} /></span>{minionAnimationEnabled ? "表示" : "非表示"}</button></div></section></div>;
 }
 
-const printerDetails = {
-  checking: { label: "確認中", detail: "この端末の印刷設定を確認しています", tone: "neutral" },
-  configured: { label: "接続未確認", detail: "印刷キュー設定済み。排紙はテスト印刷で確認できます", tone: "warning" },
-  unconfigured: { label: "未設定", detail: "この端末に印刷キューが設定されていません", tone: "neutral" },
-  unsupported: { label: "接続未確認", detail: "この連携ソフトでは印刷設定を確認できません", tone: "warning" },
-  unavailable: { label: "接続エラー", detail: "この端末の印刷用連携ソフトに接続できません", tone: "error" },
-} as const;
-
 function ReceiptPrinterStatus() {
-  const [status, setStatus] = useState<keyof typeof printerDetails>("checking");
+  const status = useReceiptPrinterStatus();
   const [printing, setPrinting] = useState(false);
   const [result, setResult] = useState<{ message: string; failed: boolean } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number;
-    const check = async () => {
-      try {
-        const configured = await readReceiptPrinterConfiguration();
-        if (!cancelled) setStatus(configured === true ? "configured" : configured === false ? "unconfigured" : "unsupported");
-      } catch {
-        if (!cancelled) setStatus("unavailable");
-      } finally {
-        if (!cancelled) timer = window.setTimeout(check, 5000);
-      }
-    };
-    void check();
-    return () => { cancelled = true; window.clearTimeout(timer); };
-  }, []);
 
   const print = async () => {
     setResult(null);
@@ -85,7 +60,7 @@ function ReceiptPrinterStatus() {
     }
   };
 
-  const { label, detail, tone } = printerDetails[status];
+  const { label, detail, tone } = receiptPrinterDetails[status];
   const printError = status === "configured" && result?.failed;
   return <StatusCard icon={<Printer />} title="レシートプリンター" detail={detail} tone={printError ? "error" : tone} statusLabel={printError ? "印刷エラー" : label}
     subdetail={result ? <span role={result.failed ? "alert" : "status"}>{result.message}</span> : undefined}

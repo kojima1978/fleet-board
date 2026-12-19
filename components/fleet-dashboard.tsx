@@ -557,7 +557,7 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
   return (
     <ParkingGuidanceKioskContext value={kiosk}><div className="min-h-screen bg-[#f4f7fb] text-slate-900">
       <AppHeader view={view} kiosk={kiosk} autoHomeBlocked={dialog !== null || pendingAction} actions={<>
-            <HeaderSystemStatus syncState={syncState} lastSuccessfulSync={lastSuccessfulSync} nfcStatus={nfcHealth} qrStatus={qrHealth} />
+            <HeaderSystemStatus syncState={syncState} lastSuccessfulSync={lastSuccessfulSync} nfcStatus={nfcHealth} qrStatus={qrHealth} showReceiptPrinter={view === "parking"} />
             <HeaderDeviceMode nfcStatus={scannerHealth} />
             <HeaderUserControl nfcStatus={scannerHealth} nfcListening={nfcListening} employeeName={employee?.name ?? null} remainingSeconds={userRemainingSeconds} onPick={() => setDialog("user")} onClear={clearEmployee} />
             <button aria-label="最新情報に更新" aria-busy={refreshing} disabled={refreshing} onClick={() => void load()} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white disabled:opacity-50"><RefreshCw className={cn("size-4", refreshing && "animate-spin")} /></button>
