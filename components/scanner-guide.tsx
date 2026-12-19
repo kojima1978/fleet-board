@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clipboard, Download, ExternalLink, LoaderCircle, Nfc, Power, QrCode, RefreshCw, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Check, Clipboard, Download, ExternalLink, LoaderCircle, Nfc, Power, Printer, QrCode, RefreshCw, Trash2 } from "lucide-react";
 import { reconnectScannerBridge, useNfcBridgeHealth, useQrBridgeHealth } from "@/lib/use-nfc-bridge";
 import { Card, cn } from "./ui";
 
@@ -23,7 +24,7 @@ export function ScannerGuide() {
   return <div className="grid w-full max-w-[1132px] gap-3 xl:grid-cols-[minmax(0,760px)_360px]">
     <div className="space-y-4">
       <Card className="p-5">
-        <h3 className="text-base font-black">初回セットアップ</h3>
+        <h3 className="text-base font-black">NFC・QRの初回セットアップ</h3>
         <p className="mt-1 text-sm leading-6 text-slate-600">NFC・QRを使用する管理者PCまたは共通端末ごとに、一度だけ実行します。一般利用者のPCには不要です。</p>
         <ol className="mt-5 space-y-5 text-sm text-slate-700">
           <GuideStep number="1" title="Sony NFCドライバーをインストール（NFC利用時のみ）">
@@ -39,14 +40,14 @@ export function ScannerGuide() {
             <a href="/api/scanner/setup" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white transition hover:bg-blue-700"><Download className="size-4" />セットアップツールをダウンロード</a>
           </GuideStep>
           <GuideStep number="4" title="接続状態を確認">
-            <p>セットアップ完了後、この画面の「この端末の接続状態・復旧」でNFCとQRの表示を確認します。</p>
+            <p>セットアップ完了後、この画面の「NFC・QRの接続状態・復旧」で確認します。</p>
           </GuideStep>
         </ol>
         <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-bold leading-5 text-amber-900">ドライバーとFleetFlowセットアップの順番が逆でも問題ありません。両方を導入した後にUSBを挿し直し、必要に応じて「NFC・QRを再接続」を実行してください。</p>
       </Card>
 
       <Card className="p-5">
-        <h3 className="flex items-center gap-2 text-base font-black"><Power className="size-5 text-blue-600" />接続できない場合</h3>
+        <h3 className="flex items-center gap-2 text-base font-black"><Power className="size-5 text-blue-600" />NFC・QRが接続できない場合</h3>
         <ol className="mt-4 space-y-4 text-sm text-slate-700">
           <GuideStep number="1" title="USBを確認">NFCリーダーまたはQRスキャナを一度抜き、再度接続して数秒待ちます。</GuideStep>
           <GuideStep number="2" title="画面から再接続">右側の「NFC・QRを再接続」を押します。Bridgeが動作中なら機器との接続を作り直します。</GuideStep>
@@ -65,7 +66,7 @@ export function ScannerGuide() {
 
     <div className="space-y-4">
       <Card className="p-5">
-        <h3 className="text-base font-black">この端末の接続状態・復旧</h3>
+        <h3 className="text-base font-black">NFC・QRの接続状態・復旧</h3>
         <div className="mt-4 space-y-2">
           <Status icon={<Nfc className="size-4" />} label="NFCリーダー" ready={nfc === "ready"} text={nfc === "ready" ? "接続済み" : nfc === "connecting" ? "確認中" : nfc === "no-reader" ? "機器未接続" : "Bridge未接続"} />
           <Status icon={<QrCode className="size-4" />} label="QRスキャナ" ready={qr === "ready" || qr === "not-configured"} text={qr === "ready" ? "接続済み" : qr === "not-configured" ? "未設定" : "未接続"} />
@@ -79,7 +80,29 @@ export function ScannerGuide() {
         <CopyValue value={UNINSTALL_COMMAND} />
       </Card>
     </div>
+    <PrinterGuide />
   </div>;
+}
+
+function PrinterGuide() {
+  return <Card className="p-5 xl:col-start-1">
+    <h3 className="flex items-center gap-2 text-base font-black"><Printer className="size-5 text-blue-600" />レシートプリンター（TM-T88VI）</h3>
+    <h4 className="mt-4 text-sm font-black text-slate-900">接続と印刷キューの設定</h4>
+    <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
+      <li>電源を入れ、80mmの感熱ロール紙を入れてカバーを閉め、プリンターを使用するWindows端末にUSBで接続します。</li>
+      <li>TM-T88VI対応のEPSON Advanced Printer Driver（APD）でUSB接続の印刷キューを登録します。Windowsの「プリンターとスキャナー」で用紙幅を80mmに設定し、登録されたキュー名を控えます。 <a href="https://www.epson.jp/support/portal/download/tm886s011b.htm" target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline underline-offset-2">エプソン公式ドライバー</a></li>
+      <li>同じ端末にBridge 1.3.0以降を導入します。<code className="break-all text-xs">%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json</code> の既存設定を残し、<code>receiptPrinterName</code> にWindowsのキュー名を登録します。この画面の「NFC・QRを再接続」でBridgeを再起動すると設定が反映されます。</li>
+    </ol>
+    <div className="mt-4 border-t border-slate-100 pt-4">
+      <h4 className="text-sm font-black text-slate-900">紙が出ないとき</h4>
+      <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
+        <li>プリンターの電源、USBケーブルの両端、用紙切れ・紙詰まり、カバーの閉まりを確認します。</li>
+        <li>Windowsの「プリンターとスキャナー」でTM-T88VIの印刷キューを開き、エラーや保留を確認します。「プリンターのプロパティ」からWindowsのテストページを印刷します。 <a href="https://support.microsoft.com/ja-jp/windows/hardware/printer/view-a-printer-s-print-queue-in-windows" target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline underline-offset-2">Windowsの印刷キューを確認する手順</a></li>
+        <li>Windowsのテストページが出たら、Bridgeが動いていることと、<code>receiptPrinterName</code> がキュー名と一致することを確認します。「システム状態」の「テスト印刷」で、印字と自動カットを確認します。</li>
+      </ol>
+      <Link href="/settings/system" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition hover:bg-slate-800"><Printer className="size-4" />システム状態でテスト印刷</Link>
+    </div>
+  </Card>;
 }
 
 function GuideStep({ number, title, children }: { number: string; title: string; children: React.ReactNode }) {

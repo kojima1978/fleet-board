@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File .\nfc-bridge\install.ps1 -AllowedOrigin
 
 セットアップ後の管理ファイルは `%LOCALAPPDATA%\FleetFlow\NfcBridge` に保存します。デスクトップとスタートメニューへショートカットは作成しません。USB機器を挿し直しても復旧しない場合は、このフォルダーの `FleetFlow NFC-QR Restart.cmd` をダブルクリックしてください。Bridgeが起動中ならNFC・QR接続を作り直し、停止・フリーズ中ならBridgeと監視機能を起動して、結果を日本語で表示します。削除する場合は同じフォルダーの `FleetFlow NFC-QR Uninstall.cmd` を実行します。一般利用者のPCにはセットアップ自体が不要です。
 
-ブラウザーからWindowsアプリを起動するカスタムURL機能は使用しません。Bridge自体へ接続できない場合は、FleetFlowの「設定 → NFC・QR 接続ガイド」に表示された管理フォルダーとCMDの手順で復旧します。BridgeはUSB機器を使うPCごとの登録です。別PCではFleetFlow画面から初回セットアップを実行すると、そのPCにも一式が登録されます。旧版でカスタムURLやショートカットを登録したPCでは、もう一度セットアップすると不要な登録を削除します。
+ブラウザーからWindowsアプリを起動するカスタムURL機能は使用しません。Bridge自体へ接続できない場合は、FleetFlowの「設定 → 機器接続ガイド」に表示された管理フォルダーとCMDの手順で復旧します。BridgeはUSB機器を使うPCごとの登録です。別PCではFleetFlow画面から初回セットアップを実行すると、そのPCにも一式が登録されます。旧版でカスタムURLやショートカットを登録したPCでは、もう一度セットアップすると不要な登録を削除します。
 
 通常はプロジェクト直下の `FleetFlow Start.cmd` をダブルクリックしてください。Docker Desktop、FleetFlow本体、DB、NFC連携ソフトを順番に確認・起動し、準備完了後にブラウザーを開きます。`FleetFlow Status.cmd` では本体、NFC連携ソフト、NFCリーダーの状態を確認できます。
 
@@ -55,14 +55,14 @@ powershell -ExecutionPolicy Bypass -File .\nfc-bridge\install.ps1 -AllowedOrigin
 
 ブラウザーで `http://127.0.0.1:17831/health` を開きます。NFCは`readerConnected`、QRは`qrReaderConnected`が`true`なら接続済みです。`qrConfigured`が`false`なら、`-QrComPort`を付けて再インストールしてください。社員・車両の設定画面ではQR画像を表示・保存できます。
 
-USBを抜くと該当する接続状態が`false`になり、挿し直すと通常は数秒以内に自動的に`true`へ戻ります。NFCはPC/SCのリーダー一覧、QRはQK30-UのUSB識別子（VID/PID）を監視します。QK30-UがWindowsへ再認識されたのにシリアル接続だけが復旧しない場合は、連続した再接続失敗を検出してBridgeだけを自動再起動します。USBを外したままのときは再起動を繰り返しません。USBハブや差込口を変えてQK30-UのCOM番号が変わった場合も、新しいポートへ自動追従するため再インストールは不要です。QK30-Uを複数台接続した場合だけ、使用するCOMポートを明示して再インストールしてください。FleetFlow画面も定期的に再確認され、ページを再読み込みしなくても接続済み表示へ戻ります。画面右上のシステム状態は概要だけを表示し、手動再接続と復旧手順は「設定 → NFC・QR 接続ガイド」に集約しています。
+USBを抜くと該当する接続状態が`false`になり、挿し直すと通常は数秒以内に自動的に`true`へ戻ります。NFCはPC/SCのリーダー一覧、QRはQK30-UのUSB識別子（VID/PID）を監視します。QK30-UがWindowsへ再認識されたのにシリアル接続だけが復旧しない場合は、連続した再接続失敗を検出してBridgeだけを自動再起動します。USBを外したままのときは再起動を繰り返しません。USBハブや差込口を変えてQK30-UのCOM番号が変わった場合も、新しいポートへ自動追従するため再インストールは不要です。QK30-Uを複数台接続した場合だけ、使用するCOMポートを明示して再インストールしてください。FleetFlow画面も定期的に再確認され、ページを再読み込みしなくても接続済み表示へ戻ります。画面右上のシステム状態は概要だけを表示し、手動再接続と復旧手順は「設定 → 機器接続ガイド」に集約しています。
 
 自動復旧しない場合は、FleetFlow画面右上の黄色いシステム状態を押して、次の順で確認します。
 
 1. RC-S300／RC-S380またはQK30-Uを一度抜き、挿し直して数秒待つ
 2. 画面に表示された「再接続」を押し、5～15秒待つ
 3. `http://127.0.0.1:17831/health`を開き、NFCは`readerConnected`、QRは`qrReaderConnected`を確認する
-4. Bridge自体が開けない場合は「設定 → NFC・QR 接続ガイド」を開き、管理フォルダーの`FleetFlow NFC-QR Restart.cmd`を実行する
+4. Bridge自体が開けない場合は「設定 → 機器接続ガイド」を開き、管理フォルダーの`FleetFlow NFC-QR Restart.cmd`を実行する
 5. NFCだけが戻らない場合はWindowsの「スマート カード」サービスとSony NFCポートソフトウェア、QRだけが戻らない場合はActive USB-COMドライバーとデバイス マネージャーのCOMポートを確認する
 
 復旧までの間も、FleetFlow本体は社員と車両を画面から手動選択して利用できます。
