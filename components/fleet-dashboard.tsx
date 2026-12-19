@@ -439,7 +439,7 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
       const refueled = returnedWithFuelLevel && wasRefueled(previousFuelLevel, operation.fuelLevel!);
       setToast({ message: response.ok ? success : result.message, tone: response.ok ? "success" : "error" });
       if (!response.ok) playNfcSound("error");
-      else if (operation.action === "start") playNfcSound("tripStarted");
+      else if (operation.action === "start" || operation.action === "moveVehicle") playNfcSound("vehicleHorn");
       else if (operation.action === "end") playNfcSound("tripReturned");
       else if (operation.action === "setFuelLevel" && typeof operation.fuelLevel === "number") playFuelLevelChangeSound(previousFuelLevel, operation.fuelLevel);
       else playNfcSound("complete");
