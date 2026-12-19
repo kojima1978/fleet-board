@@ -7,7 +7,7 @@ import type { DashboardData, Employee, ParkingSpot, Vehicle } from "@/lib/types"
 import { canUseSpot, formatSpotLabel, matchesParkingVehicleClass, PARKING_VEHICLE_CLASS_LABELS } from "@/lib/parking-spots";
 import { ParkingSpotNotice } from "./customer-spot-notice";
 import { normalizeNfcUid, sameNfcUid } from "@/lib/nfc";
-import { printEmployeeQr } from "@/lib/print-employee-qr";
+import { printOwnerQr } from "@/lib/print-owner-qr";
 import { isLightVehicleColor, VEHICLE_COLORS, vehicleColorName, vehicleIconStyle } from "@/lib/vehicle-colors";
 import { isRecordCode, normalizeRecordCode, RECORD_CODE_EXAMPLES, recordCodeMessage, sanitizeRecordCodeInput } from "@/lib/record-codes";
 import { nfcBridgeStatusText, useNfcBridge } from "@/lib/use-nfc-bridge";
@@ -28,6 +28,15 @@ type ConfirmTarget = {
 };
 type NfcChangeConfirm = { kind: "employee" | "vehicle"; previous: string; next: string };
 type ImportRow = Record<string, unknown>;
+type QrPreviewOwner = {
+  kind: "employee" | "vehicle";
+  id: string;
+  code: string;
+  name: string;
+  email?: string;
+  plateNumber?: string;
+  version?: number;
+};
 
 const emptyEmployee = {
   code: "",
@@ -105,14 +114,7 @@ export function SettingsPanelV2({ kind, data, mutate }: { kind: "employee" | "ve
   const [importOpen, setImportOpen] = useState(false);
   const [nfcCheckOpen, setNfcCheckOpen] = useState(false);
   const [mailOpen, setMailOpen] = useState(false);
-  const [qrPreview, setQrPreview] = useState<{
-    kind: "employee" | "vehicle";
-    id: string;
-    code: string;
-    name: string;
-    email?: string;
-    version?: number;
-  } | null>(null);
+  const [qrPreview, setQrPreview] = useState<QrPreviewOwner | null>(null);
   const [importRows, setImportRows] = useState<ImportRow[]>([]);
   // JSON取込の行番号ごとに選んだ駐車区画。未選択の行は位置未設定で登録する。
   const [importSpots, setImportSpots] = useState<Record<number, string>>({});
@@ -989,6 +991,7 @@ export function SettingsPanelV2({ kind, data, mutate }: { kind: "employee" | "ve
                           id: vehicle.id,
                           code: vehicle.code,
                           name: vehicle.name,
+                          plateNumber: vehicle.plateNumber,
                           version: vehicle.version,
                         })
                       }
@@ -1715,14 +1718,7 @@ function QrPreviewDialog({
   mutate,
   onClose,
 }: {
-  owner: {
-    kind: "employee" | "vehicle";
-    id: string;
-    code: string;
-    name: string;
-    email?: string;
-    version?: number;
-  };
+  owner: QrPreviewOwner;
   mutate: Mutate;
   onClose: () => void;
 }) {
@@ -1733,13 +1729,14 @@ function QrPreviewDialog({
   const [qrRevision, setQrRevision] = useState(0);
   const [message, setMessage] = useState("");
   const busy = sending || printing;
+  const ownerLabel = owner.kind === "employee" ? "社員" : "車両";
   const imageUrl = `/api/qr/${owner.kind}/${encodeURIComponent(owner.id)}?v=${owner.version ?? 0}-${qrRevision}`;
   const print = async () => {
     setPrinting(true);
     setMessage("");
     try {
-      await printEmployeeQr(owner, imageUrl);
-      setMessage("社員QRを印刷キューに送りました");
+      await printOwnerQr(owner, imageUrl);
+      setMessage(`${ownerLabel}QRを印刷キューに送りました`);
     } catch (error) {
       setMessage(error instanceof Error && error.name === "Error" ? error.message : "印刷結果を確認できません。プリンターと印刷キューを確認してください");
     } finally {
@@ -1762,8 +1759,7 @@ function QrPreviewDialog({
     if (owner.version === undefined || rotated) return;
     setSending(true);
     try {
-      const noun = owner.kind === "employee" ? "社員" : "車両";
-      const ok = await mutate({ action: owner.kind === "employee" ? "rotateEmployeeQr" : "rotateVehicleQr", id: owner.id, version: owner.version }, `${noun}QRを再発行し、旧QRを無効化しました`);
+      const ok = await mutate({ action: owner.kind === "employee" ? "rotateEmployeeQr" : "rotateVehicleQr", id: owner.id, version: owner.version }, `${ownerLabel}QRを再発行し、旧QRを無効化しました`);
       if (ok) {
         setQrRevision(Date.now());
         setConfirmRotate(false);
@@ -1783,7 +1779,7 @@ function QrPreviewDialog({
       <div role="dialog" aria-modal="true" aria-label={`${owner.name}のQRコード`} className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-6 text-center shadow-2xl">
         <div className="flex items-start justify-between text-left">
           <div>
-            <p className="text-xs font-bold text-violet-600">{owner.kind === "employee" ? "社員" : "車両"}QRコード</p>
+            <p className="text-xs font-bold text-violet-600">{ownerLabel}QRコード</p>
             <h2 className="mt-1 text-xl font-black">
               {owner.code} {owner.name}
             </h2>
@@ -1794,27 +1790,25 @@ function QrPreviewDialog({
         </div>
         <img src={imageUrl} alt={`${owner.name}のFleetFlow用QRコード`} width={320} height={320} className="mx-auto mt-4 size-64 rounded-2xl border border-slate-200 bg-white p-2" />
         <p className="mt-3 text-xs text-slate-500">番号を変更してもこのQRコードは変わりません。複製物は識別用として同じ働きをします。</p>
-        {owner.kind === "employee" ? (
-          <div className="mt-4 space-y-2 text-left">
-            <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void print()}>
-              <Printer className="size-4" />
-              {printing ? "印刷キューへ送信中…" : "TM-T88VIで印刷"}
+        <div className="mt-4 space-y-2 text-left">
+          <Button type="button" variant="secondary" className="w-full" disabled={busy} onClick={() => void print()}>
+            <Printer className="size-4" />
+            {printing ? "印刷キューへ送信中…" : "TM-T88VIで印刷"}
+          </Button>
+          {owner.kind === "employee" && (owner.email ? (
+            <Button className="w-full" disabled={busy} onClick={() => void sendMail()}>
+              <Send className="size-4" />
+              {sending ? "送信中…" : `${owner.email}へ送信`}
             </Button>
-            {owner.email ? (
-              <Button className="w-full" disabled={busy} onClick={() => void sendMail()}>
-                <Send className="size-4" />
-                {sending ? "送信中…" : `${owner.email}へ送信`}
-              </Button>
-            ) : (
-              <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800">メールアドレスが未登録です。社員編集から登録してください。</p>
-            )}
-            {message ? (
-              <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700">
-                {message}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
+          ) : (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800">メールアドレスが未登録です。社員編集から登録してください。</p>
+          ))}
+          {message ? (
+            <p role="status" className="rounded-xl bg-slate-50 p-3 text-xs font-bold text-slate-700">
+              {message}
+            </p>
+          ) : null}
+        </div>
         {rotated ? (
           <div role="status" className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left">
             <p className="text-xs font-black text-emerald-800">新しいQRへ切り替わりました</p>

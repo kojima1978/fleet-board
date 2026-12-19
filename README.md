@@ -138,9 +138,9 @@ git pull origin main
 
 FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口のWindows端末で作業します。同じPCで運用する場合は、両方の手順をそのPCで行います。入口の端末では、普段FleetFlowを使うWindowsユーザーで作業します。
 
-### 社員QRの直接印刷だけを追加する場合
+### 社員QR・車両QRの直接印刷を追加する場合
 
-社員QRの直接印刷は、出庫レシートと同じBridgeとWindowsの印刷キューを使います。入口の端末で[連携ソフトの状態](http://127.0.0.1:17831/health)を開き、`version` と `receiptPrinterConfigured` を確認します。
+社員QR・車両QRの直接印刷は、出庫レシートと同じBridgeとWindowsの印刷キューを使います。入口の端末で[連携ソフトの状態](http://127.0.0.1:17831/health)を開き、`version` と `receiptPrinterConfigured` を確認します。
 
 | 入口端末の状態 | 必要な作業 |
 | --- | --- |
@@ -148,7 +148,7 @@ FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口の
 | Bridgeが1.3.0未満、または未導入 | 手順1でFleetFlowを更新した後、手順3のセットアップツールで入口端末のBridgeを更新・導入します。印刷キュー名を設定し、Bridgeを再起動します。 |
 | Bridgeが1.3.0以降で、`receiptPrinterConfigured` が `false` | FleetFlowを更新し、手順3に沿って `bridge.json` の `receiptPrinterName` にTM-T88VIのWindows印刷キュー名を設定して、Bridgeを再起動します。 |
 
-更新後は「設定 → 社員 → 対象社員のQR → TM-T88VIで印刷」で、氏名・社員番号・QRが印字された紙を1枚出力できます。
+更新後は「設定 → 社員」または「設定 → 車両」で、対象行の「QR」から「TM-T88VIで印刷」を押すと、対象のQRを1枚出力できます。返却用QRは出庫レシートに印刷されます。
 
 ### 1. FleetFlowを本番サーバーで更新する
 
@@ -290,7 +290,7 @@ docker compose up --build -d
 | `/settings` | 車両登録（`/settings/vehicles`）へ移動 |
 | `/settings/employees` | 社員登録、JSON取込、NFC UID登録、社員QRの表示・保存・印刷 |
 | `/settings/departments` | 部署の追加・名前変更・利用停止・並び順の変更 |
-| `/settings/vehicles` | 車両登録、JSON取込、NFC UID登録、車両QRの表示・保存 |
+| `/settings/vehicles` | 車両登録、JSON取込、NFC UID登録、車両QRの表示・保存・印刷 |
 | `/settings/spots` | 駐車区画の表示・利用、番号、用途（通常・一時・お客様用・専用・仮置き）、推奨車種、表示名、手前の区画の変更 |
 | `/settings/return-guidance` | 「駐車案内」「ガソリン案内」タブで、駐車操作の音声と残量別案内を設定 |
 | `/settings/data` | 全データのJSON書き出し・一括復元 |
@@ -548,9 +548,9 @@ NFC Bridgeがない場合は、NFCの表示を出さず、利用者チップか�
 
 社員番号、部署、NFCタグと割当関係は正規化された別テーブルで管理します。NFCの交換・失効・再利用履歴を保持し、操作履歴には表示名と社員IDを保存するため、改名後も操作者を追跡できます。
 
-### 社員QRの直接印刷
+### 社員QR・車両QRの直接印刷
 
-レシートプリンターを登録した端末で「設定 → 社員」を開き、対象社員の「QR」から「TM-T88VIで印刷」を押します。氏名・社員番号・QRを80mm用紙に1枚印刷します。印刷用の連携ソフトと印刷キューは[本番でレシート印刷とQR返却を有効にする](#本番でレシート印刷とqr返却を有効にする)の手順で準備します。
+レシートプリンターを登録した端末で「設定 → 社員」または「設定 → 車両」を開き、対象行の「QR」から「TM-T88VIで印刷」を押します。社員QRは氏名と社員番号、車両QRは車両名・車両番号・ナンバーと一緒に80mm用紙へ印刷します。印刷用の連携ソフトと印刷キューは[本番でレシート印刷とQR返却を有効にする](#本番でレシート印刷とqr返却を有効にする)の手順で準備します。
 
 ### 社員QRメール配信
 
