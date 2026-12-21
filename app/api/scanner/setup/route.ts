@@ -1,16 +1,18 @@
 import { stat } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { requestPublicOrigin } from "@/lib/request-security";
 import { SCANNER_SETUP_PATH, scannerSetupFilename } from "@/lib/scanner-setup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+export async function GET(request: Request) {
+  const origin = requestPublicOrigin(request);
+  if (!origin) return NextResponse.json({ error: "FleetFlowの公開URLを確認できません" }, { status: 400 });
   try {
     const metadata = await stat(SCANNER_SETUP_PATH);
-    const origin = new URL(request.nextUrl.protocol + "//" + (request.headers.get("host") ?? request.nextUrl.host)).origin;
     const stream = Readable.toWeb(createReadStream(SCANNER_SETUP_PATH)) as ReadableStream<Uint8Array>;
     return new NextResponse(stream, {
       headers: {

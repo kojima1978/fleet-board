@@ -38,20 +38,26 @@ export function clearRateLimit(namespace: string, key: string) {
   rateLimits.delete(`${namespace}:${key}`);
 }
 
-export function isSameOriginRequest(request: Request) {
-  const origin = request.headers.get("origin");
-  if (!origin) return true;
+export function requestPublicOrigin(request: Request) {
   try {
     const requestUrl = new URL(request.url);
-    const originUrl = new URL(origin);
     const trustedProxy = process.env.FLEETFLOW_TRUST_PROXY === "true";
     const forwardedProtocol = trustedProxy ? request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() : null;
     const forwardedHost = trustedProxy ? request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() : null;
     const protocol = forwardedProtocol || requestUrl.protocol.replace(":", "");
     const host = forwardedHost || request.headers.get("host")?.trim() || requestUrl.host;
-    if (protocol !== "http" && protocol !== "https") return false;
-    const visibleOrigin = new URL(`${protocol}://${host}`).origin;
-    return originUrl.origin === visibleOrigin;
+    if (protocol !== "http" && protocol !== "https") return null;
+    return new URL(`${protocol}://${host}`).origin;
+  } catch {
+    return null;
+  }
+}
+
+export function isSameOriginRequest(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === requestPublicOrigin(request);
   } catch {
     return false;
   }

@@ -138,6 +138,15 @@ git pull origin main
 
 FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口のWindows端末で作業します。同じPCで運用する場合は、両方の手順をそのPCで行います。入口の端末では、普段FleetFlowを使うWindowsユーザーで作業します。
 
+### サーバーと共用端末を分けて使う場合
+
+サーバーではFleetFlowとPostgreSQLを動かします。入口では、QK30-U・TM-T88VI・必要なNFCリーダーを共用端末のWindows PCへUSB接続します。読取と印刷は共用端末のBridgeが処理します。共用端末にはDockerのインストールは不要です。共用端末が複数ある場合は、機器を使う各PCにBridgeとドライバーを入れ、そのPCの印刷キュー名を登録します。
+
+1. **サーバーPC**で、FleetFlowを社内LANから開けるようにします。共用端末で読取・印刷を行う場合は、端末が信頼する証明書を使ったHTTPSの社内URLを推奨します。設定は「社内LANで本番公開する場合」を参照してください。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+2. **共用端末**で、普段使うWindowsユーザーとしてサーバーのURLを開きます。「設定 → 機器接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行します。セットアップが、開いたFleetFlowのURLをこの端末のBridgeの許可先に登録します。ブラウザーからローカル機器へのアクセスを求められた場合は、社内のFleetFlowであることを確認して許可します。
+3. 共用端末にUSB機器をつなぎ、手順2・3に沿ってWindowsの印刷キューとBridgeの `receiptPrinterName` を設定します。FleetFlowの「この端末の使い方」で「共用端末」を選びます。
+4. 共用端末で「システム状態」からテスト印刷し、TM-T88VIで印字・カットを確認します。駐車場画面でテスト車両のQRを読み取り、対象の車両が開くことを確認します。レシートでの返却まで確認する場合は手順4に従います。
+
 ### 社員QR・車両QRの直接印刷を追加する場合
 
 社員QR・車両QRの直接印刷は、出庫レシートと同じBridgeとWindowsの印刷キューを使います。入口の端末で[連携ソフトの状態](http://127.0.0.1:17831/health)を開き、`version` と `receiptPrinterConfigured` を確認します。
@@ -697,9 +706,9 @@ PC故障に備える場合は`FleetFlow Production Backup Setup.cmd`を実行し
 3. `FleetFlow LAN Setup.cmd`をダブルクリックします。自動検出した固定LAN IPをアプリへ設定し、管理者権限の確認後、TCP 3035を同じ社内サブネットからだけ許可します。
 4. 表示された`http://LAN-IP:3035`を別PCで開きます。
 5. インターネットと来客用Wi-Fiから到達できないことを別端末で確認します。
-6. 可能なら社内証明書とリバースプロキシでHTTPS化します。
+6. 共用端末で読取機器やプリンターを使う場合は、端末が信頼する社内証明書とリバースプロキシでHTTPS化します。最近のブラウザーでは、HTTPの社内URLから同じ端末のBridgeへの接続が制限されることがあります。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 7. 信頼するリバースプロキシが転送ヘッダーを上書きする場合だけ`FLEETFLOW_TRUST_PROXY=true`にします。直接公開は`false`のままにします。
-8. NFCを使う各PCへNFC Bridgeを入れ、LAN用Originを許可します。
+8. 読取機器やプリンターを使う各PCで、普段使うFleetFlowのURLからセットアップツールをダウンロードしてBridgeを導入します。
 9. バックアップはBitLocker対応ドライブまたは権限制御済みNASへ複製します。
 10. `FleetFlow Production Autostart Setup.cmd`を実行し、再起動後にサインインするとLANから開けることを確認します。
 
@@ -725,9 +734,9 @@ LAN IPへ公開した後も、サーバーPC自身からは`http://localhost:303
 
 ### 利用PCで確認すること
 
-1. サーバー以外のPCのChromeまたはEdgeで`http://LAN-IP:3035`を開きます。
+1. サーバー以外のPCのChromeまたはEdgeで、普段使うFleetFlowのURLを開きます。読取・印刷をする端末ではHTTPSの社内URLを使います。
 2. NFCを使うPCでは、社員証または車両タグを読み取れることを確認します。
-3. 初回のNFC読取時に「このデバイス上の他のアプリやサービスへのアクセス」の許可を求められた場合は「許可」を選びます（LAN上の画面から同じPCのNFC Bridgeへ接続するため）。拒否した場合はアドレスバー左のサイト設定から許可へ戻せます。
+3. 同じPCのBridgeへの接続時に、ローカル機器やアプリへのアクセス許可を求められた場合は「許可」を選びます。拒否した場合は、そのFleetFlowのサイト設定で許可へ戻せます。
 
 ### サーバーのIPが変わった場合
 

@@ -25,7 +25,7 @@ export function ScannerGuide() {
     <div className="space-y-4">
       <Card className="p-5">
         <h3 className="text-base font-black">NFC・QRの初回セットアップ</h3>
-        <p className="mt-1 text-sm leading-6 text-slate-600">NFC・QRを使用する管理者PCまたは共通端末ごとに、一度だけ実行します。一般利用者のPCには不要です。</p>
+        <p className="mt-1 text-sm leading-6 text-slate-600">読み取り機器やプリンターを使うWindows端末ごとに、普段使うFleetFlowのURLから一度セットアップします。サーバーと共用端末が別の場合は、共用端末でこのページを開き、機器をそのPCにUSB接続します。</p>
         <ol className="mt-5 space-y-5 text-sm text-slate-700">
           <GuideStep number="1" title="Sony NFCドライバーをインストール（NFC利用時のみ）">
             <p>RC-S300／RC-S380を使用する場合は、Sony公式のNFCポートソフトウェアをインストールします。QRスキャナだけを使う端末では不要です。</p>
@@ -36,7 +36,7 @@ export function ScannerGuide() {
             <p>NFCリーダーまたはQRスキャナを接続します。NFCリーダーが認識されない場合はUSBハブを避け、PCへ直接接続してください。</p>
           </GuideStep>
           <GuideStep number="3" title="FleetFlow初回セットアップを実行">
-            <p>セットアップをダウンロードして実行します。管理用Bridgeと自動起動、復旧機能がこの端末へ登録されます。</p>
+            <p>ダウンロードしたファイルを名前を変えずに実行します。この端末にBridgeが入り、開いているFleetFlowのURLから読取・印刷ができるようになります。入口の端末では、画面右上の「この端末の使い方」で「共用端末」を選びます。</p>
             <a href="/api/scanner/setup" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white transition hover:bg-blue-700"><Download className="size-4" />セットアップツールをダウンロード</a>
           </GuideStep>
           <GuideStep number="4" title="接続状態を確認">
