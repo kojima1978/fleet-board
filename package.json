@@ -90,6 +90,7 @@
     "deepmerge-ts": "8.0.2",
     "effect": "3.22.1",
     "mysql2": "3.24.5",
+    "semver": "7.8.6",
     "source-map-js": "1.2.2"
   },
   "prisma": {
