@@ -152,12 +152,37 @@ FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口の
 
 ### サーバーと共用端末を分けて使う場合
 
-サーバーではFleetFlowとPostgreSQLを動かします。入口では、QK30-U・TM-T88VI・必要なNFCリーダーを共用端末のWindows PCへUSB接続します。読取と印刷は共用端末のBridgeが処理します。共用端末にはDockerのインストールは不要です。共用端末が複数ある場合は、機器を使う各PCにBridgeとドライバーを入れ、そのPCの印刷キュー名を登録します。
+```mermaid
+flowchart LR
+  subgraph terminal["共用端末（Windows）"]
+    qr["QK30-U"] -->|QR読取| bridge["FleetFlow Bridge"]
+    nfc["NFCリーダー"] -->|タグ読取| bridge
+    bridge -->|印刷・カット| printer["TM-T88VI"]
+    browser["Chrome / Edge"] <-->|端末内 HTTP 127.0.0.1:17831| bridge
+  end
+  subgraph server["本番サーバー（Docker）"]
+    caddy["Caddy"] <--> app["FleetFlow"]
+    app <--> db["PostgreSQL"]
+  end
+  browser <-->|社内LAN HTTPS TCP 8443| caddy
+```
 
-1. **サーバーPC**で、FleetFlowを社内LANから開けるようにします。共用端末で読取・印刷を行う場合は、端末が信頼する証明書を使ったHTTPSの社内URLを推奨します。社内認証局がない場合は「社内認証局がない場合はCaddyでHTTPS化する」の手順を使います。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
-2. **共用端末**で、普段使うWindowsユーザーとしてサーバーのURLを開きます。「設定 → 機器接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行します。セットアップが、開いたFleetFlowのURLをこの端末のBridgeの許可先に登録します。ブラウザーからローカル機器へのアクセスを求められた場合は、社内のFleetFlowであることを確認して許可します。
-3. 共用端末にUSB機器をつなぎ、手順2・3に沿ってWindowsの印刷キューとBridgeの `receiptPrinterName` を設定します。FleetFlowの「この端末の使い方」で「共用端末」を選びます。
-4. 共用端末で「システム状態」からテスト印刷し、TM-T88VIで印字・カットを確認します。駐車場画面でテスト車両のQRを読み取り、対象の車両が開くことを確認します。レシートでの返却まで確認する場合は手順4に従います。
+Caddyは内蔵の認証局で本番のHTTPS証明書を発行します。共用端末には、その認証局の公開ルート証明書を登録します。FleetFlow Bridgeはこのリポジトリで開発しているWindows用アプリで、本体はC#と.NET 8、インストールと起動の補助はPowerShellです。ChromeやEdgeは同じ端末のBridgeと通信し、BridgeがUSB機器の読取や印刷を処理します。共用端末にDockerは不要です。 [Bridgeのソース](nfc-bridge/Program.cs)
+
+社内LANにHTTPで公開した場合でも、別PCで画面を開いて手動で操作できます。別PCのChromeからその端末のBridgeへ接続してQR読取や印刷を行う場合は、本番のHTTPS URLを使います。社内HTTPのページから端末内のBridgeへの通信は、Chromeのローカルネットワーク接続制限の対象です。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+
+#### 本番サーバーで設定すること
+
+1. DockerでFleetFlowとPostgreSQLを起動します。
+2. [CaddyでHTTPS化する手順](#社内認証局がない場合はcaddyでhttps化する) に沿って、本番サーバーの固定IPまたは社内ホスト名を設定します。TCP 8443は利用する共用端末または社内サブネットに限定して許可します。
+3. Caddyの公開ルート証明書を書き出し、入口端末の設定担当者に本番URLと一緒に渡します。サーバーの固定IPが `192.168.1.20` の場合、本番URLは `https://192.168.1.20:8443` です。
+
+#### 共用端末で設定すること
+
+1. 普段利用するWindowsユーザーで本番の公開ルート証明書を登録し、ChromeまたはEdgeで渡された本番URLを開きます。`localhost` はブラウザーを開いているPC自身を指します。
+2. [プリンターの設定](#2-tm-t88viを入口のwindows端末に登録する) と [QRリーダー・Bridgeの設定](#3-qk30-uとfleetflowの連携ソフトを設定する) に沿って、USB機器、ドライバー、Windowsの印刷キューを準備します。
+3. 本番URLの「設定 → 機器接続ガイド」でセットアップツールを取得し、ファイル名を変えずに実行します。そのURLが端末内のBridgeの許可先に追加されます。Bridgeの `receiptPrinterName` に端末の印刷キュー名を登録し、「この端末の使い方」で「共用端末」を選びます。ブラウザーからローカル機器へのアクセスを求められたら、本番のFleetFlowであることを確認して許可します。
+4. 「システム状態」のテスト印刷で印字・自動カットを確認し、[印刷から返却までの手順](#4-印刷から返却まで確認する) でQK30-Uによる読取と返却を確認します。複数の共用端末がある場合は、機器を使う各PCで設定と確認を行います。
 
 ### 社員QR・車両QRの直接印刷を追加する場合
 
