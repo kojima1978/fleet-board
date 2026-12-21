@@ -1,0 +1,9 @@
+{
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+https://{$FLEETFLOW_HTTPS_HOST:localhost}:8443 {
+	tls internal
+	reverse_proxy app:3000
+}

@@ -58,6 +58,25 @@ services:
       retries: 4
       start_period: 30s
 
+  caddy:
+    profiles: ["https"]
+    image: caddy:2-alpine
+    environment:
+      FLEETFLOW_HTTPS_HOST: ${FLEETFLOW_HTTPS_HOST:-localhost}
+    ports:
+      - "${FLEETFLOW_HTTPS_BIND_ADDRESS:-127.0.0.1}:${FLEETFLOW_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./scripts/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - frontend
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *default-logging
+
   migrate:
     container_name: fleetflow-production-migrate
     image: fleetflow-production-migrate:current
@@ -140,3 +159,5 @@ networks:
 
 volumes:
   postgres_production_data:
+  caddy_data:
+  caddy_config:

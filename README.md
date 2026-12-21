@@ -142,7 +142,7 @@ FleetFlowの本番サーバーと、TM-T88VI・QK30-UをUSB接続する入口の
 
 サーバーではFleetFlowとPostgreSQLを動かします。入口では、QK30-U・TM-T88VI・必要なNFCリーダーを共用端末のWindows PCへUSB接続します。読取と印刷は共用端末のBridgeが処理します。共用端末にはDockerのインストールは不要です。共用端末が複数ある場合は、機器を使う各PCにBridgeとドライバーを入れ、そのPCの印刷キュー名を登録します。
 
-1. **サーバーPC**で、FleetFlowを社内LANから開けるようにします。共用端末で読取・印刷を行う場合は、端末が信頼する証明書を使ったHTTPSの社内URLを推奨します。設定は「社内LANで本番公開する場合」を参照してください。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
+1. **サーバーPC**で、FleetFlowを社内LANから開けるようにします。共用端末で読取・印刷を行う場合は、端末が信頼する証明書を使ったHTTPSの社内URLを推奨します。社内認証局がない場合は「社内認証局がない場合はCaddyでHTTPS化する」の手順を使います。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 2. **共用端末**で、普段使うWindowsユーザーとしてサーバーのURLを開きます。「設定 → 機器接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行します。セットアップが、開いたFleetFlowのURLをこの端末のBridgeの許可先に登録します。ブラウザーからローカル機器へのアクセスを求められた場合は、社内のFleetFlowであることを確認して許可します。
 3. 共用端末にUSB機器をつなぎ、手順2・3に沿ってWindowsの印刷キューとBridgeの `receiptPrinterName` を設定します。FleetFlowの「この端末の使い方」で「共用端末」を選びます。
 4. 共用端末で「システム状態」からテスト印刷し、TM-T88VIで印字・カットを確認します。駐車場画面でテスト車両のQRを読み取り、対象の車両が開くことを確認します。レシートでの返却まで確認する場合は手順4に従います。
@@ -731,6 +731,29 @@ LAN IPへ公開した後も、サーバーPC自身からは`http://localhost:303
 開発・本番ともに起動確認とブラウザー表示先は設定したLAN IPを使います。Windowsファイアウォール規則はプライベート／ドメインネットワーク用です。パブリックネットワークでは許可されません。サーバーのネットワークがパブリックと判定されている場合、LAN設定コマンドの完了画面と本番の事前診断で警告するので、Windowsの設定 > ネットワークとインターネット > 該当アダプター > ネットワーク プロファイルの種類 を「プライベート」にしてください。LAN設定コマンド自体はPCの固定IP設定を変更しないため、固定IPまたはDHCP予約は別途設定してください。
 
 開発環境ではNext.jsの`allowedDevOrigins`にも設定したLAN IPとサーバーのPC名を反映するため（`http://PC名:3035`でも開けます）、画面のJavaScript・フォント・開発時の自動更新がOrigin判定で拒否されません。公開先を変更した後はコンテナーの再作成が必要です（LAN設定コマンドは稼働中のアプリを自動再作成します）。PC名はWindowsの`COMPUTERNAME`（15文字までに切り詰められた名前）から自動設定されます。WSLから起動した場合は設定されず、PC名を変更した後はコンテナーの再作成が必要です。名前解決が環境に左右されるため、他のPCからはIPアドレスで開くことを推奨します。本番環境は`allowedDevOrigins`を使わず、アプリ自身が「画面のURLとAPIの接続先が同じか」を確認するため、IPでもPC名でも追加設定は不要です。
+
+### 社内認証局がない場合はCaddyでHTTPS化する
+
+本番PCで、FleetFlowのHTTPポートが `FLEETFLOW_BIND_ADDRESS=127.0.0.1` でローカルに限定されていることを確認し、`.env.production` で `FLEETFLOW_TRUST_PROXY=true` を設定します。すでにHTTPを社内LANへ公開している場合は、利用者をHTTPSへ切り替える時間を確保してから変更します。「FleetFlow Production Start.cmd」で設定を反映し、本番が正常に起動してからCaddyを追加します。初期設定では本番PC自身から `https://localhost:8443` で開けます。
+
+```powershell
+docker compose --env-file .env.production -f compose.production.yaml up -d --no-deps caddy
+```
+
+Caddyの起動後、本番PCでルート証明書を書き出します。
+
+```powershell
+docker compose --env-file .env.production -f compose.production.yaml cp caddy:/data/caddy/pki/authorities/local/root.crt ./fleetflow-production-root.crt
+certutil.exe -decode .\fleetflow-production-root.crt .\fleetflow-production-root.cer
+```
+
+共用端末を別PCにする場合は、起動前に本番の `.env.production` に設定します。例えばサーバーの固定IPが `192.168.1.20` の場合、`FLEETFLOW_HTTPS_HOST=192.168.1.20`、`FLEETFLOW_HTTPS_BIND_ADDRESS=192.168.1.20` とします。名前で開く場合は `FLEETFLOW_HTTPS_HOST` に、各端末からそのIPに名前解決できるホスト名を入れます。Windowsファイアウォールでは TCP 8443 を入口端末または社内サブネットに限定して許可します。共用端末で開くURLは `https://192.168.1.20:8443` です。 [Caddyの内蔵認証局](https://caddyserver.com/docs/caddyfile/directives/tls)
+
+機器をつなぐ端末に、本番のCaddyから書き出した `fleetflow-production-root.cer` を安全な経路でコピーします。普段使うWindowsユーザーで `certmgr.msc` を開き、「信頼されたルート証明機関 → 証明書」を右クリックして「すべてのタスク → インポート」から登録します。証明書を渡す際は公開証明書だけを渡し、Caddyの `caddy_data` ボリュームは保全してください。 [Windowsの証明書ストア](https://learn.microsoft.com/windows-hardware/drivers/install/certificate-stores)
+
+ChromeまたはEdgeで本番のHTTPS URLを開き、証明書の警告が出ないことを確認します。そのURLからBridgeをセットアップし、「システム状態」で接続とテスト印刷を確認します。続いて「印刷から返却まで確認する」に沿って、QK30-UでレシートのQRを読み取り、TM-T88VIの印字と自動カットを確認します。
+
+HTTPSだけを停止する場合は、`docker compose --env-file .env.production -f compose.production.yaml stop caddy` を使います。
 
 ### 利用PCで確認すること
 
