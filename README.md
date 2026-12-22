@@ -32,7 +32,7 @@ Docker Desktop上では、通常のコンテナーを`fleetflow-production-*`ま
 ### 環境の選び方
 
 - 作業前に対象PC、プロジェクトフォルダー、稼働中のコンテナーを確認します。業務用の本番PCと、開発PCで動かす本番構成の検証環境を区別します。開発・画面確認・テストはDockerで行います。
-- 通常の起動用ファイルは反対側の環境を停止します。稼働中の本番があるPCで開発用を起動する場合は、停止してよいか利用者に確認します。
+- 稼働中の本番があるPCで開発用を起動する場合は、停止してよいか利用者に確認します。
 - 開発を動かしたまま本番構成を検証する場合は、専用のComposeプロジェクト、コンテナー名、DBボリューム、環境ファイルとポートを使います。開発は3035のまま、検証用Caddyは例えば`127.0.0.1:8443`に公開します。検証用の社員・車両を使います。
 
 ### 実行方法
@@ -41,28 +41,12 @@ Docker Desktop上では、通常のコンテナーを`fleetflow-production-*`ま
 - 起動用cmdに`-NoUi`を付けると、ダイアログやブラウザーを開かずに結果を標準出力へ書きます。成否は終了コード（0が成功）で判断します。
 - Docker Desktopが停止中なら起動用cmdが自動で起動します。Docker Desktop自体が入っていない場合は、インストールせずに利用者へ伝えます。
 
-```powershell
-# 初回だけ：取得
-git clone https://github.com/kojima1978/fleet-board.git
-cd fleet-board
-```
+取得から初回起動までは [新しいPCでの起動](#新しいpcへcloneした後の起動)、本番更新は [既存環境の更新](#既存フォルダーでpullした後の更新) を参照してください。
 
-| 目的 | コマンド |
-| --- | --- |
-| 本番を起動（初回は設定も作成） | `& '.\FleetFlow Production Start.cmd' -NoUi` |
-| 本番の状態確認 | `& '.\FleetFlow Production Status.cmd' -NoUi` |
-| 本番の詳細な健全性確認 | `& '.\FleetFlow Production Health Check.cmd' -NoUi` |
-| 本番の起動前診断 | `& '.\FleetFlow Production Preflight.cmd' -NoUi` |
-| 本番を停止 | `& '.\FleetFlow Production Stop.cmd' -NoUi` |
-| 本番の障害情報を保存 | `& '.\FleetFlow Production Diagnostics.cmd' -NoUi` |
-| 開発を起動 | `& '.\FleetFlow Start.cmd' -NoUi` |
-| 開発の状態確認 | `& '.\FleetFlow Status.cmd' -NoUi` |
-| 開発のログ確認 | `docker compose logs --tail 100 app` |
-| 開発の検査 | [開発時の検査](#開発時の検査) のDockerコマンド。Windowsのネットワーク検査はPowerShellで実行 |
+- 本番のコマンドは [日常の起動・停止・状態確認](#日常の起動停止状態確認) と [本番障害の情報を保存したい](#本番障害の情報を保存したい) を参照してください。
+- 開発のコマンドは [開発環境](#開発環境) と [開発時の検査](#開発時の検査) を参照してください。
 
 起動後の確認は、サーバー自身から次を実行してHTTP 200が返ることで行います（本番・開発とも同じポート）。
-
-開発環境は起動時に`package-lock.json`を確認し、pullなどで依存関係が変わった場合だけDocker内の`node_modules`を自動同期します。依存更新後に`Module not found`が出た場合も、`FleetFlow Start.cmd`または`docker compose restart app`で同期できます。
 
 ```powershell
 (Invoke-WebRequest http://localhost:3035/api/health -UseBasicParsing).StatusCode
@@ -70,8 +54,7 @@ cd fleet-board
 
 ### HTTPSと機器を確認する
 
-- 共用端末で使うHTTPS URLをChromeまたはEdgeで開き、証明書の警告が出ないことと、そのURLからダウンロードしたセットアップでBridgeに接続できることを確認します。設定は [CaddyでHTTPS化する手順](#社内認証局がない場合はcaddyでhttps化する) を参照してください。
-- 機器が使える場合は、システム状態からテスト印刷し、試験車両の利用開始からレシートのQRを読み取って返却するところまで確認します。本番で利用履歴を作る場合は、試験に使用してよい車両と社員を使います。
+- HTTPSとBridgeの接続を [共用端末で設定すること](#共用端末で設定すること) に沿って確認します。機器が使える場合は同じ手順から対象機器の実機確認に進みます。
 - 機器が手元にない場合は、HTTPS・Bridgeの接続・QR照合など確認できるところまで進めます。実機でのQR読み取り・印字・カットは個別に判定し、実施できなかった項目は未確認として報告します。
 
 ### 利用者の確認が必要な操作
@@ -127,24 +110,23 @@ cd fleet-board
 
 ## 既存フォルダーでpullした後の更新
 
-本番データを使っているPCでは、単純な再起動ではなく、検査と自動復帰機能を備えた本番更新を使用します。
+本番PCでは、利用者に作業時間を知らせてから、PowerShellで対象の `fleet-board` フォルダーを開きます。
 
 ```powershell
-cd C:\Users\ユーザー名\Desktop\apps\fleet-board
-git status
-git pull origin main
-& '.\FleetFlow Production Update.cmd'
+git status --short --branch
 ```
 
-`git status`に自分で変更したファイルが表示された場合は、上書き事故を避けるため、pullする前に変更内容を確認してください。
-
-本番更新は、更新前バックアップ、型検査、ビルド、DB移行、ヘルスチェック、主要操作テストを順番に実行します。途中で失敗した場合は本番切替を中止し、切替後の検査で失敗した場合は直前のアプリイメージへ自動復帰します。
-
-更新後は次を実行して全体の状態を確認してください。
+`main` を使用していることを確認します。変更ファイルが表示された場合は、pullする前に内容を確認してください。
 
 ```powershell
-& '.\FleetFlow Production Health Check.cmd'
+git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw 'main の取得に失敗しました。' }
+& '.\FleetFlow Production Update.cmd' -NoUi
+if ($LASTEXITCODE -ne 0) { throw '本番更新に失敗しました。更新ログを確認してください。' }
+& '.\FleetFlow Production Health Check.cmd' -NoUi
 ```
+
+本番更新では、更新前バックアップ、依存関係の監査、型検査、ビルド、DB移行、ヘルスチェック、主要操作テストを実行します。途中で失敗した場合は本番切替を中止し、切替後の検査で失敗した場合は直前のアプリイメージへ自動復帰します。更新後は健全性チェックの結果と、普段使う本番URLから画面が開くことを確認してください。
 
 ## 本番でレシート印刷とQR返却を有効にする
 
@@ -173,64 +155,34 @@ Caddyは内蔵の認証局で本番のHTTPS証明書を発行します。共用�
 
 #### 本番サーバーで設定すること
 
-1. DockerでFleetFlowとPostgreSQLを起動します。
-2. [CaddyでHTTPS化する手順](#社内認証局がない場合はcaddyでhttps化する) に沿って、本番サーバーの固定IPまたは社内ホスト名を設定します。TCP 8443は利用する共用端末または社内サブネットに限定して許可します。
-3. Caddyの公開ルート証明書を書き出し、入口端末の設定担当者に本番URLと一緒に渡します。サーバーの固定IPが `192.168.1.20` の場合、本番URLは `https://192.168.1.20:8443` です。
+[本番を更新](#既存フォルダーでpullした後の更新)してから、[CaddyでHTTPS化する手順](#社内認証局がない場合はcaddyでhttps化する)に沿って本番URLを設定し、公開ルート証明書を共用端末へ渡します。
 
 #### 共用端末で設定すること
 
-1. 普段利用するWindowsユーザーで本番の公開ルート証明書を登録し、ChromeまたはEdgeで渡された本番URLを開きます。`localhost` はブラウザーを開いているPC自身を指します。
-2. 接続する機器に合わせて、[NFCリーダー](#共用端末でnfcを使う場合)、[QK30-U](#3-qk30-uとfleetflowの連携ソフトを設定する)、[TM-T88VI](#2-tm-t88viを入口のwindows端末に登録する) の設定を行います。
-3. 本番URLの「設定 → 機器接続ガイド」でセットアップツールを取得し、ファイル名を変えずに実行します。そのURLが端末内のBridgeの許可先に追加されます。「この端末の使い方」で「共用端末」を選びます。プリンターを使う場合は、Bridgeの `receiptPrinterName` に端末の印刷キュー名を登録します。ブラウザーからローカル機器へのアクセスを求められたら、本番のFleetFlowであることを確認して許可します。
-4. NFCは登録済みの社員証と車両タグで読取を確認します。プリンターは「システム状態」のテスト印刷で印字・自動カットを確認します。QK30-Uとプリンターを併用する場合は、[印刷から返却までの手順](#4-印刷から返却まで確認する) も実施します。複数の共用端末がある場合は、機器を使う各PCで設定と確認を行います。
+1. Caddyを使う場合は [公開ルート証明書を登録](#共用端末にルート証明書を登録する)し、警告なしで本番URLが開くことを確認します。
+2. [Bridgeの初回セットアップ](#利用端末の初回セットアップ)を実行します。「この端末の使い方」で「共用端末」を選びます。
+3. 接続する機器に合わせて、[NFCリーダー](#共用端末でnfcを使う場合)、[QK30-U](#3-qk30-uとfleetflowの連携ソフトを設定する)、[TM-T88VI](#2-tm-t88viを入口のwindows端末に登録する)を設定して動作を確認します。QK30-Uとプリンターを併用する場合は、[印刷から返却までの手順](#4-印刷から返却まで確認する)も実施します。機器を使う各PCでこの手順を行います。
 
 #### 共用端末でNFCを使う場合
 
 1. 共用端末に [SonyのNFCポートソフトウェア](https://www.sony.co.jp/Products/felica/consumer/support/download/nfcportsoftware.html) をインストールし、RC-S300またはRC-S380をUSB接続します。認識されないときは、USBハブを外してPCに直接つなぎます。
-2. 本番URLから導入したFleetFlow BridgeでNFCを読み取ります。上の共用端末の手順3を済ませたら、「設定 → 機器接続ガイド」の「この端末の接続状態・復旧」で「NFCリーダー」が「接続済み」になることを確認します。必要に応じて「NFC・QRを再接続」を押します。
+2. Bridgeを導入したら、「設定 → 機器接続ガイド」の「この端末の接続状態・復旧」で「NFCリーダー」が「接続済み」になることを確認します。必要に応じて「NFC・QRを再接続」を押します。
 3. 未登録の社員証や車両タグを使う場合は、本番の「設定 → 社員」または「設定 → 車両」で対象のNFC UIDを登録します。駐車場画面で登録済みの社員証と車両タグを順番にかざし、利用者名と対象車両がそれぞれ正しく表示されることを確認します。
 
 ### 社員QR・車両QRの直接印刷を追加する場合
 
-社員QR・車両QRの直接印刷は、出庫レシートと同じBridgeとWindowsの印刷キューを使います。入口の端末で[連携ソフトの状態](http://127.0.0.1:17831/health)を開き、`version` と `receiptPrinterConfigured` を確認します。
-
-| 入口端末の状態 | 必要な作業 |
-| --- | --- |
-| Bridgeが1.3.0以降で、`receiptPrinterConfigured` が `true`。出庫レシートを印刷できる | 手順1でFleetFlowを更新します。既存のBridgeと印刷キューを使えます。 |
-| Bridgeが1.3.0未満、または未導入 | 手順1でFleetFlowを更新した後、手順3のセットアップツールで入口端末のBridgeを更新・導入します。印刷キュー名を設定し、Bridgeを再起動します。 |
-| Bridgeが1.3.0以降で、`receiptPrinterConfigured` が `false` | FleetFlowを更新し、手順3に沿って `bridge.json` の `receiptPrinterName` にTM-T88VIのWindows印刷キュー名を設定して、Bridgeを再起動します。 |
-
-更新後は「設定 → 社員」または「設定 → 車両」で、対象行の「QR」から「TM-T88VIで印刷」を押すと、対象のQRを1枚出力できます。返却用QRは出庫レシートに印刷されます。
+出庫レシートが印刷でき、端末のBridgeが1.3.0以降なら、FleetFlowの本番更新だけで既存の印刷キューを使えます。未導入や旧バージョンの場合は [Bridgeを導入・更新](#利用端末の初回セットアップ)し、印刷キューの設定がなければ [TM-T88VIの手順](#2-tm-t88viを入口のwindows端末に登録する)に従います。印刷操作は [社員QR・車両QRの直接印刷](#社員qr車両qrの直接印刷) を参照してください。
 
 ### 1. FleetFlowを本番サーバーで更新する
 
-1. 利用者へ作業時間を知らせ、本番用の `fleet-board` フォルダーをPowerShellで開きます。`git status --short --branch` で `main` を使用していることを確認します。変更ファイルが表示されたら、内容を確認してから進みます。
-2. 次を実行し、出庫レシートと社員QRの直接印刷を含むコミット `45095ad` が取り込まれていることを確認します。
-
-   ```powershell
-   git pull --ff-only origin main
-   if ($LASTEXITCODE -ne 0) { throw 'main の取得に失敗しました。' }
-   git merge-base --is-ancestor 45095ad HEAD
-   if ($LASTEXITCODE -ne 0) { throw '社員QRの直接印刷を含むコミットを確認できません。' }
-   & '.\FleetFlow Production Update.cmd' -NoUi
-   if ($LASTEXITCODE -ne 0) { throw '本番更新に失敗しました。更新ログを確認してください。' }
-   & '.\FleetFlow Production Health Check.cmd' -NoUi
-   ```
-
-3. 更新コマンドが作成するDBバックアップと、更新後の健全性チェックの結果を確認します。`http://localhost:3035/api/health` の `schemaVersion` は `20261204100000_add_trip_return_qr` またはそれ以降になります。通常使う本番URLからも画面が開くことを確認します。
+[既存環境の更新](#既存フォルダーでpullした後の更新)を実行します。返却用QRに対応するDB移行が適用されていれば、`/api/health` の `schemaVersion` は `20261204100000_add_trip_return_qr` またはそれ以降です。
 
 ### 2. TM-T88VIを入口のWindows端末に登録する
 
 1. TM-T88VIに80mm幅の感熱ロール紙を入れ、電源とUSBを接続します。必要に応じて、Windowsに対応する **EPSON Advanced Printer Driver（APD Ver.6）** のTM-T88VI用を導入し、USB接続の印刷キューを作成します。 [エプソンのWindows用ドライバー](https://www.epson.jp/support/portal/download/tm886s011b.htm)
 2. Windowsの「プリンターとスキャナー」でTM-T88VIの印刷設定を開き、用紙幅を80mmに合わせます。TM-T88VI Utilityの動作テスト、またはWindowsのテスト印刷で、紙が出ることを確かめます。FleetFlowの自動カットは最後の通しテストで確認します。 [TM-T88VI Utilityの動作テスト](https://www2.epson.jp/dl_soft/file/27132/TM-T88VI_Utility_jpn.pdf#page=55)
-3. Windowsに表示される印刷キュー名を控えます。開発PCでは `EPSON TM-T88VI Receipt` でした。本番端末では登録された名前を使用します。
-
-### 3. QK30-UとFleetFlowの連携ソフトを設定する
-
-1. 入口の端末に **Active USB-COMポートドライバー** を導入し、QK30-Uを **USB-COMモード** に設定します。読取データの終端は **CRまたはCR/LF**、通信速度はBridgeの初期値である **9600bps** に合わせます。デバイス マネージャーの「ポート（COMとLPT）」で実機のCOM番号を確認します。モードや終端を変更する場合は、メーカーの取扱説明書に沿って設定します。 [QK30-Uの取扱説明書とドライバー](https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/)
-2. Bridgeが未導入か1.3.0未満の場合は、入口のブラウザーで日常利用する本番のFleetFlowを開きます。「設定 → 機器接続ガイド」からセットアップツールをダウンロードし、ファイル名を変えずに実行して **Bridge 1.3.0以降** を導入します。
-3. `%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` で、既存の項目を残したまま `receiptPrinterName` にWindowsの印刷キュー名を設定します。QK30-Uの自動検出が効かない場合は `qrComPort` に実機の番号（例 `COM3`）を設定し、`qrBaudRate` を実機の通信速度に合わせます。
-4. 同じフォルダーの `FleetFlow NFC-QR Restart.cmd` で連携ソフトを再起動します。FleetFlowの「この端末の使い方」で **共用端末** を選びます。
+3. Bridge 1.3.0以降を導入します。`%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` の既存項目を残し、`receiptPrinterName` にWindowsに表示される印刷キュー名を設定します。同じフォルダーの `FleetFlow NFC-QR Restart.cmd` を実行します。
+4. [連携ソフトの状態](http://127.0.0.1:17831/health)で `receiptPrinterConfigured` が `true` になることを確認します。「システム状態」の「テスト印刷」で印字と自動カットを確認します。
 
 印刷キュー名だけをPowerShellで設定する場合は、入口の端末で次を実行します。
 
@@ -245,7 +197,11 @@ $config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encodi
 & (Join-Path $bridgeDir 'FleetFlow NFC-QR Restart.cmd')
 ```
 
-入口の端末で [連携ソフトの状態](http://127.0.0.1:17831/health) を開き、`version` が1.3.0以降、`qrReaderConnected` と `receiptPrinterConfigured` が `true` であることを確認します。`qrPort` はWindowsで確認した番号と一致します。`receiptPrinterConfigured` はキュー名が設定されていることを示します。実際の印字は次の手順で確認します。
+### 3. QK30-UとFleetFlowの連携ソフトを設定する
+
+1. 入口の端末に **Active USB-COMポートドライバー** を導入し、QK30-Uを **USB-COMモード** に設定します。読取データの終端は **CRまたはCR/LF**、通信速度はBridgeの初期値である **9600bps** に合わせます。デバイス マネージャーの「ポート（COMとLPT）」で実機のCOM番号を確認します。 [QK30-Uの取扱説明書とドライバー](https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/)
+2. Bridgeで自動検出できない場合やQK30-Uが複数台ある場合は、`%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` の `qrComPort` に実機の番号を設定し、`qrBaudRate` を実機の通信速度に合わせます。同じフォルダーの `FleetFlow NFC-QR Restart.cmd` を実行します。
+3. [連携ソフトの状態](http://127.0.0.1:17831/health)で `qrReaderConnected` が `true` になり、`qrPort` が実機のCOM番号と一致することを確認します。駐車場画面で試験用の車両QRを読み取り、対象車両が開くことを確認します。
 
 ### 4. 印刷から返却まで確認する
 
@@ -254,7 +210,7 @@ $config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encodi
 3. 駐車場画面を開き、印刷したQRをQK30-Uで読み取ります。試験車両が選ばれ、返却先の区画を選ぶ案内が出たら、実際に停めた区画を選びます。ガソリン残量を確認して返却を確定します。
 4. 車両が配置図の選択区画に戻り、利用可能になったことを確認します。同じレシートを再度読んで、返却済みの利用が開かないことも確認します。
 
-QRが反応しない場合は、WindowsのCOMポートとBridgeの `qrReaderConnected` を確認します。印刷が出ない場合は、プリンターの電源・紙・カバー・Windowsの印刷キューを確認し、「利用中」の該当車両から「レシートを再印刷」を使います。利用開始の登録は保持されます。
+[機器に接続できないときの確認方法](#nfcqr連携ソフトに接続できないと表示される)も参照してください。印刷に失敗しても利用開始の登録は保持されます。
 
 ## 日常の起動・停止・状態確認
 
@@ -287,6 +243,8 @@ QRが反応しない場合は、WindowsのCOMポートとBridgeの `qrReaderConn
 ## 開発環境
 
 開発環境も必ずDockerで動かします。
+
+起動時に`package-lock.json`を確認し、依存関係が変わった場合だけDocker内の`node_modules`を同期します。依存更新後に`Module not found`が出た場合も、`FleetFlow Start.cmd`または`docker compose restart app`で同期できます。
 
 ```powershell
 # Docker、開発用アプリ、DB、NFC Bridgeを確認して起動
@@ -428,7 +386,7 @@ docker compose up --build -d
 
 ### 出庫レシート（TM-T88VI・80mm）
 
-- 入口のWindowsで、EPSON APDのTM-T88VI印刷キューと80mm用紙を設定します。NFC・QR Bridge 1.3.0以降の `%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` に `"receiptPrinterName": "EPSON TM-T88VI Receipt"` を追加し、Bridgeを再起動します。値はWindowsに登録したキュー名に合わせます。FleetFlowの端末設定は「共用端末」を選びます。
+- 機器の準備は [TM-T88VIの設定](#2-tm-t88viを入口のwindows端末に登録する) を参照してください。
 - 利用開始の登録が成功すると、車両名・ナンバー・開始日時・利用予定時間・返却予定・返却用QRを出力します。印刷をやり直すときは、「利用中」の車両の「レシートを再印刷」を使います。延長後に再印刷すると最新の返却予定を印字します。
 - 印刷時のガソリン残量が1/2未満の場合は、返却用QRコードの下に「給油のお願い」を印字します。
 - 返却時は、入口のQRリーダーでレシートを読み取ります。車両が選ばれた状態で、実際に停めた区画を選び、ガソリン残量を確認して返却します。レシートのQRは記載された利用が利用中の間だけ有効です。
@@ -636,60 +594,21 @@ SMTP_FROM=FleetFlow <fleetflow@example.jp>
 
 ### 利用端末の初回セットアップ
 
-「設定 → 機器接続ガイド」に、利用者向けの手順と接続状態を表示します。NFC・QRを使用する管理者PCまたは共通端末ごとに、次の順で1回だけ実施します。
+1. 機器を使うPCで、普段使うWindowsユーザーとしてFleetFlowを開きます。別PCで使う場合は [共用端末の構成と設定](#サーバーと共用端末を分けて使う場合) を参照してください。
+2. 「設定 → 機器接続ガイド」の「セットアップツールをダウンロード」からexeを入手し、ファイル名を変えずに実行します。末尾にWindowsが付けた「(1)」などは、そのままで実行できます。
+3. 機器の設定が済んだら、接続ガイドの「この端末の接続状態・復旧」で状態を確認します。ChromeやEdgeがローカル機器へのアクセス許可を求めたら、社内のFleetFlowであることを確認して許可します。拒否した場合は、そのサイトの設定から許可に変更できます。
 
-1. NFCを使う場合は、[Sony公式のNFCポートソフトウェア](https://www.sony.co.jp/Products/felica/consumer/support/download/nfcportsoftware.html)をインストールします。対象はRC-S300／RC-S380で、Windowsの管理者権限が必要です。QRスキャナだけを使う端末では不要です。
-2. NFCリーダーまたはQRスキャナをUSBへ接続します。NFCリーダーが認識されない場合はUSBハブを避け、PCへ直接接続します。
-3. 接続ガイドの「セットアップツールをダウンロード」からexeを入手して実行します。FleetFlow Bridge、自動起動、復旧機能が現在のWindowsユーザーへ登録されます。
-4. 接続ガイドへ戻り、「この端末の接続状態・復旧」でNFCリーダーとQRスキャナの状態を確認します。
+セットアップはWindows x64向けです。現在のユーザーにBridgeとログイン時の自動起動を登録し、既存設定を保持したまま、開いていたURLのスキーム・ホスト・ポートを許可先に追加します。URLが変わった場合やBridgeを修復する場合は、普段使うURLからセットアップをやり直します。導入先にDockerや.NETを別途入れる必要はありません。
 
-SonyドライバーとFleetFlowセットアップの順番が逆でも問題ありません。両方を導入した後にUSBを挿し直し、必要に応じて画面の「NFC・QRを再接続」を実行します。Sonyドライバーのダウンロード・インストールはFleetFlowから自動実行せず、公式サイトで利用者またはPC管理者が行います。
+セットアップexeはサーバーのDockerイメージのビルド時に生成され、`/api/scanner/setup`から配布します。未署名exeの実行が社内ポリシーで制限される場合は、PC管理者に相談してください。ドライバーの導入は機器ごとに行います。
 
-SonyのNFCポートソフトウェアを導入してリーダーを接続した後は、Windowsの`FleetFlow Start.cmd`または`FleetFlow Production Start.cmd`からも初回準備ができます。RC-S300／RC-S380・PaSoRi・QK30を検出し、連携ソフトが未導入なら不足している実行ファイルをDockerでビルドして導入・起動します（初回は数分かかる場合があります）。起動時のFleetFlow URLを許可Originへ追加し、既存のQR設定は保持します。導入済みの場合は再ビルドせず、インストール先から起動します。ドライバーおよびWindowsログイン時の自動起動設定は変更しません。機器のない未導入PCでは初回準備を行いません。
-
-別の利用PCでは、「設定 → 機器接続ガイド」を開いて「セットアップツールをダウンロード」を押し、ダウンロードしたexeを実行してください。展開操作、Docker、.NETの別途導入やURL・コマンドの入力は不要です。導入後は元の画面に戻ると自動で接続確認します。セットアップは現在のユーザー専用で管理者権限は不要です。Windowsログイン時のBridge監視を同じユーザーへ自動登録し、既存のQR設定・許可Originを保持したまま、開いていたFleetFlowのOriginを追加します。複数のFleetFlowを使う場合は、それぞれの画面からセットアップを実行します。同じツールを再実行すると、既存設定を保持したままBridgeを修復・再起動できます。
-
-初回セットアップは一般利用者の日常操作ではなく、FleetFlowの導入担当者またはPC管理者が、USB読取機器を使うPCごとに1回実施します。Sony／DENSOドライバーの導入に管理者権限が必要な場合は、先にPC管理者が対応してください。セットアップ後の日常利用者はBridgeやDockerを操作せず、社員証・車両タグ・QRを読み取るだけです。PC交換時やUSB機器を別PCへ移すときは、新しいPCで初回セットアップを実行します。
-
-接続先をファイル名に含めるため、ダウンロードしたexeの名前は変更しないでください。Windowsによる同名ファイルの「(1)」などの付加は許容します。バイナリはサーバーのDockerイメージをビルドするときに自動生成・同梱され、`/api/scanner/setup`から配布します。既存イメージには入っていないため、管理者による再ビルドが必要です。署名されていないexeのため、Windowsや社内ポリシーで警告・実行制限が出る場合があります。保護機能を無効化せず管理者へ相談してください。Windows x64専用です。Sonyドライバーは同梱・自動インストールしません。
-
-プロジェクト一式を使う上記のWindows起動ファイル経由の準備にはDockerが必要です。DockerでBridgeをビルドした後、管理者は`nfc-bridge\FleetFlow NFC-QR Install.cmd`をダブルクリックして導入できます。詳細なオプションが必要な場合だけ、下記の`install.ps1`を直接実行します。通常の利用PCでは、FleetFlow画面から初回セットアップexeをダウンロードする方法を使います。
-
-```powershell
-docker compose --profile tools run --rm nfc-bridge-build
-powershell -ExecutionPolicy Bypass -File .\nfc-bridge\install.ps1
-```
-
-QK30-Uも使う場合は、[DENSO WAVEのQK30ダウンロードページ](https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/)からActive USB-COMドライバーを入れ、Windowsの「デバイス マネージャー → ポート（COMとLPT）」でQK30-UのCOM番号を確認します。次の`COM3`を実際の番号に置き換えてインストールしてください。QK30-UはUSB-COMモード、読取データの終端はCRまたはCR/LFにします。
-
-```powershell
-docker compose --profile tools run --rm nfc-bridge-build
-powershell -ExecutionPolicy Bypass -File .\nfc-bridge\install.ps1 -QrComPort COM3
-```
-
-QK30-UがWindowsでDENSOのCOMポートとして1台だけ認識されていれば、`-QrComPort`を省略してもインストーラーが自動検出します。検出できない場合は明示してください。NFCだけを使うPCでは省略したままで構いません。QRだけを使うPCでも同じ連携ソフトを使用でき、PaSoRiは不要です。
-
-`install.ps1`または画面からダウンロードした初回セットアップで導入すると、Windowsログイン時に監視用ランチャーが自動起動します。一般利用者がBridgeを毎回起動する必要はありません。連携ソフトが停止した場合は5秒ごとに検出して自動再起動し、WindowsやUSBの準備が遅い場合も再試行します。RC-S300／RC-S380やQK30-UをUSBから抜いた場合も待機を続け、挿し直すと通常は数秒以内に自動再接続するため、FleetFlowや連携ソフトの再起動は不要です。QK30-UがWindowsへ戻ってもシリアル接続だけが復旧しない場合は、機器が存在する状態での連続失敗を検出してBridgeだけを自動再起動します。NFCはPC/SCのリーダー一覧を再取得し、QRはQK30-UのUSB識別子を再検索するため、USBハブや差込口を変えてQRのCOM番号が変わっても自動追従します。QK30-Uが複数台ある場合だけ、使用するCOMポートを明示します。接続状態は画面右上へ簡潔に表示し、詳細確認と手動再接続は「設定 → 機器接続ガイド」で行います。
-
-NFC・QRを使用する管理者PCおよび共通端末だけで初回セットアップを実行します。デスクトップとスタートメニューへショートカットは作成しません。通常は自動起動に任せ、USBの挿し直しで復旧しない場合は「設定 → 機器接続ガイド」を開きます。最初に画面の「NFC・QRを再接続」を押し、Bridge自体へ接続できない場合は同じ画面から「セットアップ・修復ツール」をダウンロードして実行します。このツールはPCやユーザー名に依存せず、既存設定を保持したままBridgeを再登録・起動します。通常利用PCは管理フォルダーへ移動する必要がなく、一般利用者のPCにはBridge自体が不要です。Git cloneした開発・管理PCでプロジェクト内のCMDを使う場合は、ユーザー名を含む絶対パスではなく、エクスプローラーで`（クローン先）\fleet-board\nfc-bridge`の順に開きます。このフォルダー内にインストール・再接続・アンインストール用CMDがあります。
-
-ブラウザーからWindowsアプリを起動するカスタムURL機能は使用しません。BridgeはUSB機器を接続するPCごとに必要です。別PCではFleetFlow画面からセットアップツールを一度実行すると、そのPC専用のBridgeが登録されます。アンインストールは接続ガイドに表示されるPC共通コマンドから行います。接続確認は[http://127.0.0.1:17831/health](http://127.0.0.1:17831/health)を開き、NFCは`readerConnected`、QRは`qrReaderConnected`が`true`になることを確認します。起動履歴は`%LOCALAPPDATA%\FleetFlow\NfcBridge\nfc-bridge-launch.log`へ記録します。詳細は[nfc-bridge/README.md](nfc-bridge/README.md)を参照してください。
-
-LAN上のFleetFlowを使うPCでは、そのURLを許可Originに加えてインストールします。
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\nfc-bridge\install.ps1 `
-  -AllowedOrigins "http://192.168.1.20:3035;http://localhost:3035" `
-  -QrComPort COM3
-```
-
-許可Originはスキーム・ホスト・ポートが一致するURLを使います。HTTPからHTTPSに切り替えた場合やサーバーのIPが変わった場合は、新しいURLでFleetFlowを開き、「機器接続ガイド」からセットアップツールを取得して実行してください。ChromeやEdgeがローカル機器へのアクセス許可を求めた場合は、社内のFleetFlowであることを確認して許可します。
-
-NFC・QRの連携ソフトやリーダーが停止しても、FleetFlow本体は社員・車両の手動選択で継続利用できます。
+プロジェクト一式があるWindows PCでは、ドライバーの導入とUSB接続後に `FleetFlow Start.cmd` または `FleetFlow Production Start.cmd` からBridgeを初回準備できます。手動ビルド、`install.ps1` のオプション、自動再接続、ログ、削除の詳細は [Bridgeの管理手順](nfc-bridge/README.md) を参照してください。障害時の復旧手順は [機器に接続できないとき](#nfcqr連携ソフトに接続できないと表示される) にあります。
 
 ## セキュリティ
 
 設定（社員・車両・駐車区画・データ保存・復元）と操作履歴は、PINなしで開けます。LANへ接続できる人なら誰でも設定変更やNFC UIDの閲覧・変更、データ復元ができる前提です。全データの復元だけは、確認欄へ`RESTORE`と入力した場合に限り実行します。
+
+FleetFlowは社内LANに限って公開してください。利用者ごとに権限を分けるには個別認証が必要です。
 
 本番は非rootユーザー、読み取り専用ファイルシステム、Linux capability全削除で実行します。DBポートはWindowsへ公開せず、アプリにはCSPなどのセキュリティヘッダーを設定しています。
 
@@ -742,18 +661,16 @@ PC故障に備える場合は`FleetFlow Production Backup Setup.cmd`を実行し
 
 ## 社内LANで本番公開する場合
 
-初期設定では安全のため`127.0.0.1`だけへ公開され、同じPCからしか接続できません。LAN公開時は次をすべて実施してください。
+初期設定の公開先は `127.0.0.1` です。別PCから読み取りや印刷を行う場合は [HTTPSの設定](#社内認証局がない場合はcaddyでhttps化する) と [共用端末の設定](#共用端末で設定すること) に進みます。HTTPで画面だけを社内LANへ公開する場合は、以下の手順を使います。
 
 1. サーバーPCのLAN IPを固定します。ルーターのDHCP予約（サーバーPCのMACアドレスへ同じIPを割り当てる）を推奨します。ルーターを操作できない場合はWindows側で固定IPを設定します。
 2. `FleetFlow Production Start.cmd`を一度実行して本番設定を作成します。
 3. `FleetFlow LAN Setup.cmd`をダブルクリックします。自動検出した固定LAN IPをアプリへ設定し、管理者権限の確認後、TCP 3035を同じ社内サブネットからだけ許可します。
 4. 表示された`http://LAN-IP:3035`を別PCで開きます。
 5. インターネットと来客用Wi-Fiから到達できないことを別端末で確認します。
-6. 共用端末で読取機器やプリンターを使う場合は、端末が信頼する社内証明書とリバースプロキシでHTTPS化します。最近のブラウザーでは、HTTPの社内URLから同じ端末のBridgeへの接続が制限されることがあります。 [Chromeのローカルネットワーク接続要件](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
-7. 信頼するリバースプロキシが転送ヘッダーを上書きする場合だけ`FLEETFLOW_TRUST_PROXY=true`にします。直接公開は`false`のままにします。
-8. 読取機器やプリンターを使う各PCで、普段使うFleetFlowのURLからセットアップツールをダウンロードしてBridgeを導入します。
-9. バックアップはBitLocker対応ドライブまたは権限制御済みNASへ複製します。
-10. `FleetFlow Production Autostart Setup.cmd`を実行し、再起動後にサインインするとLANから開けることを確認します。
+6. [バックアップ](#バックアップと復元)をBitLocker対応ドライブまたは権限制御済みNASへ複製します。[自動起動を設定](#日常の起動停止状態確認)した場合は、再起動してサインインした後にLANから開けることを確認します。
+
+HTTPで直接公開する場合、`FLEETFLOW_TRUST_PROXY` は `false` のままにします。
 
 LAN IPを自動検出できない場合は、PowerShellで明示できます。
 
@@ -777,7 +694,11 @@ LAN IPへ公開した後も、サーバーPC自身からは`http://localhost:303
 
 ### 社内認証局がない場合はCaddyでHTTPS化する
 
-本番PCで、FleetFlowのHTTPポートが `FLEETFLOW_BIND_ADDRESS=127.0.0.1` でローカルに限定されていることを確認し、`.env.production` で `FLEETFLOW_TRUST_PROXY=true` を設定します。すでにHTTPを社内LANへ公開している場合は、利用者をHTTPSへ切り替える時間を確保してから変更します。「FleetFlow Production Start.cmd」で設定を反映し、本番が正常に起動してからCaddyを追加します。初期設定では本番PC自身から `https://localhost:8443` で開けます。
+本番PCの `.env.production` で `FLEETFLOW_BIND_ADDRESS=127.0.0.1` と `FLEETFLOW_TRUST_PROXY=true` を設定します。すでにHTTPを社内LANへ公開している場合は、利用者をHTTPSへ切り替える時間を確保します。
+
+別PCから開く場合は、サーバーのLAN IPを固定し、起動前にCaddyの公開先を設定します。固定IPが `192.168.1.20` の例では `FLEETFLOW_HTTPS_HOST=192.168.1.20`、`FLEETFLOW_HTTPS_BIND_ADDRESS=192.168.1.20` とし、共用端末で `https://192.168.1.20:8443` を開きます。社内ホスト名で開く場合は、各端末からそのIPに名前解決できる名前を `FLEETFLOW_HTTPS_HOST` に設定します。WindowsファイアウォールでTCP 8443を共用端末または社内サブネットだけに許可します。Caddyの公開先を初期値のままにすると、本番PC自身から `https://localhost:8443` で開けます。 [Caddyの内蔵認証局](https://caddyserver.com/docs/caddyfile/directives/tls)
+
+`FleetFlow Production Start.cmd` で設定を反映し、本番が正常に起動してからCaddyを追加します。
 
 ```powershell
 docker compose --env-file .env.production -f compose.production.yaml up -d --no-deps caddy
@@ -790,19 +711,15 @@ docker compose --env-file .env.production -f compose.production.yaml cp caddy:/d
 certutil.exe -decode .\fleetflow-production-root.crt .\fleetflow-production-root.cer
 ```
 
-共用端末を別PCにする場合は、起動前に本番の `.env.production` に設定します。例えばサーバーの固定IPが `192.168.1.20` の場合、`FLEETFLOW_HTTPS_HOST=192.168.1.20`、`FLEETFLOW_HTTPS_BIND_ADDRESS=192.168.1.20` とします。名前で開く場合は `FLEETFLOW_HTTPS_HOST` に、各端末からそのIPに名前解決できるホスト名を入れます。Windowsファイアウォールでは TCP 8443 を入口端末または社内サブネットに限定して許可します。共用端末で開くURLは `https://192.168.1.20:8443` です。 [Caddyの内蔵認証局](https://caddyserver.com/docs/caddyfile/directives/tls)
-
-機器をつなぐ端末に、本番のCaddyから書き出した `fleetflow-production-root.cer` を安全な経路でコピーします。普段使うWindowsユーザーで `certmgr.msc` を開き、「信頼されたルート証明機関 → 証明書」を右クリックして「すべてのタスク → インポート」から登録します。証明書を渡す際は公開証明書だけを渡し、Caddyの `caddy_data` ボリュームは保全してください。 [Windowsの証明書ストア](https://learn.microsoft.com/windows-hardware/drivers/install/certificate-stores)
-
-ChromeまたはEdgeで本番のHTTPS URLを開き、証明書の警告が出ないことを確認します。そのURLからBridgeをセットアップし、「システム状態」で接続とテスト印刷を確認します。続いて「印刷から返却まで確認する」に沿って、QK30-UでレシートのQRを読み取り、TM-T88VIの印字と自動カットを確認します。
+共用端末の設定担当者へ、本番URLと公開証明書 `fleetflow-production-root.cer` を安全な経路で渡します。Caddyの `caddy_data` ボリュームは保全してください。LANに公開した場合は、来客用Wi-Fiやインターネットから到達できないことも確認します。
 
 HTTPSだけを停止する場合は、`docker compose --env-file .env.production -f compose.production.yaml stop caddy` を使います。通常の本番起動・停止にもCaddyを含める場合は、`.env.production` に `COMPOSE_PROFILES=https` を設定します。
 
-### 利用PCで確認すること
+#### 共用端末にルート証明書を登録する
 
-1. サーバー以外のPCのChromeまたはEdgeで、普段使うFleetFlowのURLを開きます。読取・印刷をする端末ではHTTPSの社内URLを使います。
-2. NFCを使うPCでは、社員証または車両タグを読み取れることを確認します。
-3. 同じPCのBridgeへの接続時に、ローカル機器やアプリへのアクセス許可を求められた場合は「許可」を選びます。拒否した場合は、そのFleetFlowのサイト設定で許可へ戻せます。
+1. 普段使うWindowsユーザーで `certmgr.msc` を開きます。
+2. 「信頼されたルート証明機関 → 証明書」を右クリックし、「すべてのタスク → インポート」で本番Caddyの `fleetflow-production-root.cer` を登録します。 [Windowsの証明書ストア](https://learn.microsoft.com/windows-hardware/drivers/install/certificate-stores)
+3. ChromeまたはEdgeで、サーバー担当者から案内されたURLを開き、証明書の警告が出ないことを確認します。別PCからはサーバーのIPまたは社内ホスト名を使います。`localhost` はブラウザーを開いているPC自身を指します。
 
 ### サーバーのIPが変わった場合
 
@@ -837,11 +754,9 @@ IPが変わると、古いIPを前提にした設定が次のように影響し�
      -AllowedOrigins "http://192.168.1.30:3035;http://localhost:3035"
    ```
 
-4. 利用PCで画面表示とNFC読取を確認します（上記「利用PCで確認すること」）。
+4. 利用PCで画面表示を確認します。NFCを使う端末では [NFCの確認](#共用端末でnfcを使う場合) も行います。
 
 自動起動の設定は毎回`.env.production`を読み直すため、登録し直す必要はありません。IPが変わらないよう、サーバーPCはDHCP予約か固定IPで運用してください。
-
-利用・返却も設定も、ログインを要求しない共用端末向け設計です。LANへ接続できる人は業務データと設定を閲覧・操作できる前提なので、利用者ごとの権限管理が必要な環境では個別認証の追加が必要です。インターネットへ直接公開しないでください。
 
 ## 開発時の検査
 
@@ -905,12 +820,6 @@ docker compose exec app npm audit
 
 `FleetFlow Production Update.cmd`でも`npm audit --audit-level=high`を自動実行します。HighまたはCriticalが見つかった場合は本番切替を中止します。Moderate以下は更新を妨げず、個別に確認できます。
 
-本番更新を画面表示なしで検査する場合：
-
-```powershell
-& '.\FleetFlow Production Update.cmd' -NoUi
-```
-
 DBスキーマは`prisma/migrations`の番号付きSQLで管理し、開発・本番とも`prisma migrate deploy`を使用します。CHECK制約・部分一意索引・履歴保護トリガー・遅延外部キーを維持するため、`prisma db push`は使用しません。新しい変更は既存の適用済みSQLを書き換えず、追加移行で管理します。移行SQLは手書きするため、追加したら開発DBへ適用したあと`npm run db:check-drift`でschema.prismaとずれていないことを確認します。
 
 ### 依存関係の監査方針
@@ -949,16 +858,14 @@ docker compose restart app
 
 ### NFC・QR連携ソフトに接続できないと表示される
 
-連携ソフトや読取機器につながらないときは、画面右上のシステム状態から「詳細確認・管理を開く」を押し、「設定 → 機器接続ガイド」へ進みます。Bridgeが動いている場合は画面の「NFC・QRを再接続」で機器を認識し直せます。Bridge自体へ接続できない場合は、同じ画面からセットアップ・修復ツールをダウンロードして実行します。
-
-駐車場画面の右上にある「システム状態」を開くと、「レシートプリンター」の行でこの端末の状態を確認できます。「詳細確認・管理を開く」を押すと、印刷キューの設定と「テスト印刷」が表示されます。設定済みでもUSB接続と排紙は「接続未確認」と表示されるため、「テスト印刷」で用紙が出てカットされるかを確認してください。
-
 1. RC-S300／RC-S380またはQK30-Uを接続し直し、数秒待ちます（通常は自動再接続します）。
 2. 戻らない場合は「設定 → 機器接続ガイド」で「NFC・QRを再接続」を押します。
 3. [NFC Bridgeのヘルス画面](http://127.0.0.1:17831/health)を確認します。NFCは`readerConnected`、QRは`qrReaderConnected`が`true`なら接続済みです。
 4. Bridgeのヘルス画面を開けない場合は、接続ガイドの「セットアップ・修復ツール」をダウンロードして実行します。既存設定を保持したままBridgeが再登録・起動されます。
 5. ヘルス画面は正常なのにLAN上の画面でだけ読めない場合は、開いているURLがBridgeの許可Originに含まれているか、ブラウザーでローカルネットワークへのアクセスを拒否していないかを確認します。
-6. 復旧するまでは社員・車両を手動選択します。
+6. QK30-Uだけ反応しない場合は、WindowsのCOMポートを [QK30-Uの設定](#3-qk30-uとfleetflowの連携ソフトを設定する) と照合します。復旧するまでは社員・車両を手動選択します。
+
+プリンターの状態は駐車場画面右上の「システム状態」で確認できます。「詳細確認・管理を開く」からテスト印刷します。紙が出ない場合は電源・USB・紙・カバーとWindowsの印刷キューを点検し、「利用中」の車両から「レシートを再印刷」します。
 
 画面の「診断を保存」は廃止しています。通常の接続確認はシステム状態とヘルス画面で行い、管理者が障害情報を保存するときは`FleetFlow Production Diagnostics.cmd`を実行します。
 
@@ -980,7 +887,6 @@ docker compose restart app
 
 ## 補足
 
-- `.env.production`、DBデータ、バックアップ、診断ZIPはGitへ登録しません。
 - 本番バックアップは`backups/production`、開発バックアップは`backups`へ保存します。
 - 更新前や異常を感じたときは`FleetFlow Production Health Check.cmd`を実行してください。
 - 「異常」は起動・更新を止める項目、「注意」は外部バックアップ未設定、空き容量不足、再起動回数増加など早めの確認が必要な項目です。
