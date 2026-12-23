@@ -8,6 +8,7 @@ import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, ReceiptPr
 import { Button, Card, cn } from "./ui";
 
 const UNINSTALL_COMMAND = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& (Join-Path $env:LOCALAPPDATA 'FleetFlow\\NfcBridge\\uninstall.ps1')\"";
+const BRIDGE_SETUP_LABEL = "Bridgeセットアップをダウンロード";
 
 export function ScannerGuide() {
   const nfc = useNfcBridgeHealth();
@@ -20,7 +21,7 @@ export function ScannerGuide() {
     setReconnecting(true);
     setReconnectMessage("");
     const result = await reconnectScannerBridge();
-    setReconnectMessage(result === "restarting" ? "再接続を開始しました。接続状態は数秒以内に更新されます。" : "Bridgeに接続できません。上のセットアップツールを実行してください。");
+    setReconnectMessage(result === "restarting" ? "再接続を開始しました。接続状態は数秒以内に更新されます。" : `Bridgeに接続できません。上の「${BRIDGE_SETUP_LABEL}」から取得したファイルを開いてください。`);
     window.setTimeout(() => setReconnecting(false), result === "restarting" ? 7000 : 1000);
   };
 
@@ -35,11 +36,11 @@ export function ScannerGuide() {
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><MonitorDown className="size-5" aria-hidden /></span>
         <div>
           <h3 className="text-lg font-black text-slate-950">この端末のセットアップ</h3>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">機器をつなぐWindows端末で、普段使うURLからダウンロードし、ファイル名を変えずに実行します。</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">機器をつなぐWindows端末で、普段使うFleetFlowからダウンロードします。ブラウザーのダウンロード一覧からファイル名を変えずに開き、セットアップが終わったらこのページへ戻ります。</p>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">初回導入・更新・修復に対応。入口では「この端末の使い方」で「共用端末」を選びます。</p>
         </div>
       </div>
-      <a href="/api/scanner/setup" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-center text-sm font-bold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"><Download className="size-4 shrink-0" aria-hidden />セットアップツールをダウンロード</a>
+      <a href="/api/scanner/setup" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-center text-sm font-bold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"><Download className="size-4 shrink-0" aria-hidden />{BRIDGE_SETUP_LABEL}</a>
     </Card>
 
     <Card id="scanner-status" className="scroll-mt-24 p-4">
@@ -79,7 +80,7 @@ export function ScannerGuide() {
           <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-slate-700">
             <li>USBを挿し直して数秒待ちます。認識されない場合は、USBハブを外して直接つなぎます。</li>
             <li><a href="#scanner-status" className="font-bold text-blue-700 underline underline-offset-2">接続状態</a>の「NFC・QRを再接続」を押します。</li>
-            <li>復旧しない場合は、<a href="#bridge-setup" className="font-bold text-blue-700 underline underline-offset-2">セットアップツール</a>を再実行します。現在の設定を使ってBridgeが修復されます。</li>
+            <li>復旧しない場合は、<a href="#bridge-setup" className="font-bold text-blue-700 underline underline-offset-2">この端末のセットアップ</a>に戻り、「{BRIDGE_SETUP_LABEL}」から取得したファイルを開きます。現在の設定を使ってBridgeが修復されます。</li>
           </ol>
         </GuideDetails>
         <GuideDetails title="管理者向けの操作">
@@ -170,14 +171,11 @@ function PrinterGuide() {
       {setup?.selectedPrinter ? <Button type="button" variant="secondary" className="min-h-12 w-full sm:w-auto" disabled={pending !== null || selection !== setup.selectedPrinter} onClick={() => void perform("print")}><Printer className="size-4" />{pending === "print" ? "送信中…" : "テスト印刷"}</Button> : null}
       {result?.recovery ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
         <p role="alert" className="font-bold text-amber-950">{result.message}</p>
-        {result.recovery === "connect" ? <p className="mt-1 leading-6">ブラウザーがローカル接続の許可を求めた場合は「許可」を選んでください。Bridgeを起動できない場合は、下のツールを実行します。</p> : <p className="mt-1 leading-6">プリンターをつないだWindows端末で更新します。既存の設定は引き継がれます。</p>}
-        <a href="/api/scanner/setup" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-          <Download className="size-4 shrink-0" aria-hidden />{result.recovery === "update" ? "Bridge更新ツールをダウンロード" : "Bridgeセットアップをダウンロード"}
-        </a>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 leading-6">
-          <li>ブラウザーのダウンロード一覧で、取得した <code className="text-xs">FleetFlow-Setup</code> から始まるファイルを開きます。ファイル名はそのまま使います。</li>
-          <li>「セットアップ・起動が完了しました」と出たら、この画面に戻って「プリンターを探す」を押します。</li>
-        </ol>
+        <p className="mt-1 leading-6">
+          {result.recovery === "connect" ? "ブラウザーがローカル接続の許可を求めた場合は「許可」を選びます。Bridgeに接続できないときは、" : ""}
+          ページ上部の「{BRIDGE_SETUP_LABEL}」から取得したファイルを開いてください。
+          完了したら、この欄で「プリンターを探す」を押します。
+        </p>
       </div> : result ? <p role={result.failed ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm font-bold", result.failed ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800")}>{result.message}</p> : null}
     </div>
     <GuideDetails title="紙が出ないとき" className="mt-2 border-t border-slate-100">
