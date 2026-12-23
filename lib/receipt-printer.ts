@@ -37,6 +37,32 @@ export async function hasReceiptPrinter() {
   return await readReceiptPrinterConfiguration() === true;
 }
 
+export type ReceiptPrinterSetup = { printers: string[]; selectedPrinter: string | null };
+
+async function requestReceiptPrinterSetup<T>(options?: RequestInit) {
+  let response: Response;
+  try {
+    const request = { ...options, cache: "no-store" as const, signal: AbortSignal.timeout(12000), targetAddressSpace: "loopback" };
+    response = await fetch(`${NFC_BRIDGE_URL}/receipt-printer`, request);
+  } catch {
+    throw new Error("この端末のBridgeに接続できません。セットアップを実行し、ブラウザーから接続を求められたら許可してください。");
+  }
+  if (response.status === 404) throw new Error("Bridgeの更新が必要です。セットアップを実行してから、もう一度探してください。");
+  return readReceiptResponse<T>(response);
+}
+
+export function listReceiptPrinters() {
+  return requestReceiptPrinterSetup<ReceiptPrinterSetup>();
+}
+
+export function saveReceiptPrinter(printerName: string) {
+  return requestReceiptPrinterSetup<{ selectedPrinter: string }>({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ printerName }),
+  });
+}
+
 export const receiptPrinterDetails = {
   checking: { label: "確認中", detail: "この端末の印刷設定を確認しています", tone: "neutral" },
   configured: { label: "接続未確認", detail: "印刷キュー設定済み。排紙はテスト印刷で確認できます", tone: "warning" },

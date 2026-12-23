@@ -167,7 +167,7 @@ Caddyは内蔵の認証局で本番のHTTPS証明書を発行します。共用�
 #### 共用端末でNFCを使う場合
 
 1. 共用端末に [SonyのNFCポートソフトウェア](https://www.sony.co.jp/Products/felica/consumer/support/download/nfcportsoftware.html) をインストールし、RC-S300またはRC-S380をUSB接続します。認識されないときは、USBハブを外してPCに直接つなぎます。
-2. Bridgeを導入したら、「設定 → 機器接続ガイド」の「この端末の接続状態・復旧」で「NFCリーダー」が「接続済み」になることを確認します。必要に応じて「NFC・QRを再接続」を押します。
+2. Bridgeを導入したら、「設定 → 機器接続ガイド」の「この端末の接続状態」で「NFCリーダー」が「接続済み」になることを確認します。必要に応じて「NFC・QRを再接続」を押します。
 3. 未登録の社員証や車両タグを使う場合は、本番の「設定 → 社員」または「設定 → 車両」で対象のNFC UIDを登録します。駐車場画面で登録済みの社員証と車両タグを順番にかざし、利用者名と対象車両がそれぞれ正しく表示されることを確認します。
 
 ### 社員QR・車両QRの直接印刷を追加する場合
@@ -182,10 +182,13 @@ Caddyは内蔵の認証局で本番のHTTPS証明書を発行します。共用�
 
 1. TM-T88VIに80mm幅の感熱ロール紙を入れ、電源とUSBを接続します。必要に応じて、Windowsに対応する **EPSON Advanced Printer Driver（APD Ver.6）** のTM-T88VI用を導入し、USB接続の印刷キューを作成します。 [エプソンのWindows用ドライバー](https://www.epson.jp/support/portal/download/tm886s011b.htm)
 2. Windowsの「プリンターとスキャナー」でTM-T88VIの印刷設定を開き、用紙幅を80mmに合わせます。TM-T88VI Utilityの動作テスト、またはWindowsのテスト印刷で、紙が出ることを確かめます。FleetFlowの自動カットは最後の通しテストで確認します。 [TM-T88VI Utilityの動作テスト](https://www2.epson.jp/dl_soft/file/27132/TM-T88VI_Utility_jpn.pdf#page=55)
-3. Bridge 1.3.0以降を導入します。`%LOCALAPPDATA%\FleetFlow\NfcBridge\bridge.json` の既存項目を残し、`receiptPrinterName` にWindowsに表示される印刷キュー名を設定します。同じフォルダーの `FleetFlow NFC-QR Restart.cmd` を実行します。
-4. [連携ソフトの状態](http://127.0.0.1:17831/health)で `receiptPrinterConfigured` が `true` になることを確認します。「システム状態」の「テスト印刷」で印字と自動カットを確認します。
+3. プリンターをつないだ端末で、普段使うFleetFlowのURLから「設定 → 機器接続ガイド」を開きます。画面からプリンターを選ぶ機能にはBridge 1.4.0以降が必要です。初回導入や更新は、同じページの「セットアップツール」から行います。
+4. 「レシートプリンター（TM-T88VI）」で「プリンターを探す」を押し、TM-T88VIを選んで「この端末に保存」を押します。保存後、その場の「テスト印刷」で印字と自動カットを確認します。設定は操作したWindows端末に保存されます。
 
-印刷キュー名だけをPowerShellで設定する場合は、入口の端末で次を実行します。
+<details>
+<summary>管理者向けの手動設定（旧版のBridge 1.3.0など）</summary>
+
+入口の端末で、Windowsに登録された印刷キュー名を確認してから実行します。
 
 ```powershell
 $printerName = 'EPSON TM-T88VI Receipt' # この端末で表示されるキュー名に置き換える
@@ -197,6 +200,8 @@ $config | Add-Member -NotePropertyName receiptPrinterName -NotePropertyValue $pr
 $config | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $configPath -Encoding UTF8
 & (Join-Path $bridgeDir 'FleetFlow NFC-QR Restart.cmd')
 ```
+
+</details>
 
 ### 3. QK30-UとFleetFlowの連携ソフトを設定する
 
@@ -306,7 +311,7 @@ docker compose up --build -d
 | `/settings/return-guidance` | 「駐車案内」「ガソリン案内」タブで、駐車操作の音声と残量別案内を設定 |
 | `/settings/data` | 全データのJSON書き出し・一括復元 |
 | `/settings/system` | アプリ、データベース、バックアップ、NFC・QR・レシートプリンターの状態確認とテスト印刷 |
-| `/settings/scanner` | 機器接続ガイド。NFC・QRのセットアップと復旧、TM-T88VIの接続・印刷キューの設定、テスト印刷への案内 |
+| `/settings/scanner` | 機器接続ガイド。NFC・QRのセットアップと復旧、TM-T88VIの選択・保存・テスト印刷 |
 | `/settings/emergency` | 障害時に使う空の配置図・タイムラインの印刷 |
 | `/print/parking` | A4横の空の駐車場配置図 |
 | `/print/timeline` | A4横の空のタイムライン |
@@ -590,7 +595,7 @@ SMTP_FROM=FleetFlow <fleetflow@example.jp>
 
 1. 機器を使うPCで、普段使うWindowsユーザーとしてFleetFlowを開きます。別PCで使う場合は [共用端末の構成と設定](#サーバーと共用端末を分けて使う場合) を参照してください。
 2. 「設定 → 機器接続ガイド」の「セットアップツールをダウンロード」からexeを入手し、ファイル名を変えずに実行します。末尾にWindowsが付けた「(1)」などは、そのままで実行できます。
-3. 機器の設定が済んだら、接続ガイドの「この端末の接続状態・復旧」で状態を確認します。ChromeやEdgeがローカル機器へのアクセス許可を求めたら、社内のFleetFlowであることを確認して許可します。拒否した場合は、そのサイトの設定から許可に変更できます。
+3. 機器の設定が済んだら、接続ガイドの「この端末の接続状態」を確認します。ChromeやEdgeがローカル機器へのアクセス許可を求めたら、社内のFleetFlowであることを確認して許可します。拒否した場合は、そのサイトの設定から許可に変更できます。
 
 セットアップはWindows x64向けです。現在のユーザーにBridgeとログイン時の自動起動を登録し、既存設定を保持したまま、開いていたURLのスキーム・ホスト・ポートを許可先に追加します。URLが変わった場合やBridgeを修復する場合は、普段使うURLからセットアップをやり直します。導入先にDockerや.NETを別途入れる必要はありません。
 
@@ -857,7 +862,7 @@ docker compose restart app
 1. RC-S300／RC-S380またはQK30-Uを接続し直し、数秒待ちます（通常は自動再接続します）。
 2. 戻らない場合は「設定 → 機器接続ガイド」で「NFC・QRを再接続」を押します。
 3. [NFC Bridgeのヘルス画面](http://127.0.0.1:17831/health)を確認します。NFCは`readerConnected`、QRは`qrReaderConnected`が`true`なら接続済みです。
-4. Bridgeのヘルス画面を開けない場合は、接続ガイドの「セットアップ・修復ツール」をダウンロードして実行します。既存設定を保持したままBridgeが再登録・起動されます。
+4. Bridgeのヘルス画面を開けない場合は、接続ガイド上部のセットアップツールをダウンロードして実行します。既存設定を保持したままBridgeが再登録・起動されます。
 5. ヘルス画面は正常なのにLAN上の画面でだけ読めない場合は、開いているURLがBridgeの許可Originに含まれているか、ブラウザーでローカルネットワークへのアクセスを拒否していないかを確認します。
 6. NFCだけ反応しない場合は、Windowsの「スマート カード」サービスとSony NFCポートソフトウェアを確認します。QK30-Uだけ反応しない場合は、WindowsのCOMポートを [QK30-Uの設定](#3-qk30-uとfleetflowの連携ソフトを設定する) と照合します。復旧するまでは社員・車両を手動選択します。
 
