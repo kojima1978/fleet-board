@@ -8,7 +8,8 @@ import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, ReceiptPr
 import { Button, Card, cn } from "./ui";
 
 const UNINSTALL_COMMAND = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& (Join-Path $env:LOCALAPPDATA 'FleetFlow\\NfcBridge\\uninstall.ps1')\"";
-const BRIDGE_SETUP_LABEL = "Bridgeセットアップをダウンロード";
+const BRIDGE_SETUP_LABEL = "BridgeをDL";
+const BRIDGE_SETUP_HEADING = "NFC・QR・プリンターのセットアップ";
 
 export function ScannerGuide() {
   const nfc = useNfcBridgeHealth();
@@ -21,7 +22,7 @@ export function ScannerGuide() {
     setReconnecting(true);
     setReconnectMessage("");
     const result = await reconnectScannerBridge();
-    setReconnectMessage(result === "restarting" ? "再接続を開始しました。接続状態は数秒以内に更新されます。" : `Bridgeに接続できません。上の「${BRIDGE_SETUP_LABEL}」から取得したファイルを開いてください。`);
+    setReconnectMessage(result === "restarting" ? "再接続を開始しました。接続状態は数秒以内に更新されます。" : `Bridgeに接続できません。上の「${BRIDGE_SETUP_LABEL}」から取得した .exe を実行してください。`);
     window.setTimeout(() => setReconnecting(false), result === "restarting" ? 7000 : 1000);
   };
 
@@ -35,9 +36,8 @@ export function ScannerGuide() {
       <div className="flex min-w-0 items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><MonitorDown className="size-5" aria-hidden /></span>
         <div>
-          <h3 className="text-lg font-black text-slate-950">この端末のセットアップ</h3>
-          <p className="mt-1 text-sm leading-relaxed text-slate-600">機器をつなぐWindows端末で、普段使うFleetFlowからダウンロードします。ブラウザーのダウンロード一覧からファイル名を変えずに開き、セットアップが終わったらこのページへ戻ります。</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">初回導入・更新・修復に対応。入口では「この端末の使い方」で「共用端末」を選びます。</p>
+          <h3 className="text-lg font-black text-slate-950">{BRIDGE_SETUP_HEADING}</h3>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">「{BRIDGE_SETUP_LABEL}」を押し、取得した <code>.exe</code> を実行します。</p>
         </div>
       </div>
       <a href="/api/scanner/setup" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-center text-sm font-bold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"><Download className="size-4 shrink-0" aria-hidden />{BRIDGE_SETUP_LABEL}</a>
@@ -46,10 +46,13 @@ export function ScannerGuide() {
     <Card id="scanner-status" className="scroll-mt-24 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-black text-slate-950">この端末の接続状態</h3>
-        <Button type="button" variant="ghost" className="md:min-h-9" onClick={() => void reconnect()} disabled={reconnecting}>
-          {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-          {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <a href="#scanner-troubleshooting" className="inline-flex min-h-11 items-center text-sm font-bold text-blue-700 underline underline-offset-2 md:min-h-9">トラブル対応</a>
+          <Button type="button" variant="ghost" className="md:min-h-9" onClick={() => void reconnect()} disabled={reconnecting}>
+            {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+            {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
+          </Button>
+        </div>
       </div>
       <nav aria-label="機器別の設定" className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
         <Status href="#scanner-nfc" icon={<Nfc className="size-4" />} label="NFCリーダー" tone={nfc === "ready" ? "healthy" : nfc === "offline" ? "error" : nfc === "no-reader" ? "warning" : "neutral"} text={nfcText} />
@@ -75,14 +78,28 @@ export function ScannerGuide() {
 
       <PrinterGuide />
 
-      <Card className="min-w-0 divide-y divide-slate-100 px-4 lg:col-span-2">
-        <GuideDetails title="NFC・QRが接続できない場合">
-          <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-slate-700">
-            <li>USBを挿し直して数秒待ちます。認識されない場合は、USBハブを外して直接つなぎます。</li>
-            <li><a href="#scanner-status" className="font-bold text-blue-700 underline underline-offset-2">接続状態</a>の「NFC・QRを再接続」を押します。</li>
-            <li>復旧しない場合は、<a href="#bridge-setup" className="font-bold text-blue-700 underline underline-offset-2">この端末のセットアップ</a>に戻り、「{BRIDGE_SETUP_LABEL}」から取得したファイルを開きます。現在の設定を使ってBridgeが修復されます。</li>
-          </ol>
-        </GuideDetails>
+      <Card id="scanner-troubleshooting" className="min-w-0 scroll-mt-24 px-4 pt-3 lg:col-span-2">
+        <h3 className="pb-2 text-base font-black text-slate-950">トラブル対応</h3>
+        <div className="divide-y divide-slate-100 border-t border-slate-100">
+          <GuideDetails title="NFC・QRが読み取れない">
+            <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-slate-700">
+              <li>USBを挿し直して数秒待ちます。認識されない場合は、USBハブを外して直接つなぎます。</li>
+              <li><a href="#scanner-status" className="font-bold text-blue-700 underline underline-offset-2">接続状態</a>の「NFC・QRを再接続」を押します。</li>
+              <li>復旧しない場合は、<a href="#bridge-setup" className="font-bold text-blue-700 underline underline-offset-2">{BRIDGE_SETUP_HEADING}</a>に戻り、「{BRIDGE_SETUP_LABEL}」から取得した .exe を実行します。現在の設定を使ってBridgeが修復されます。</li>
+            </ol>
+          </GuideDetails>
+          <GuideDetails title="プリンターの紙が出ない">
+            <ol className="list-decimal space-y-1 pb-2 pl-5 text-sm leading-6 text-slate-700">
+              <li>プリンターの電源、USBケーブル、用紙切れ・紙詰まり、カバーを確認します。</li>
+              <li>Windowsの「プリンターとスキャナー」でTM-T88VIの印刷キューを開き、エラーや保留を確認します。「プリンターのプロパティ」からWindowsのテストページを印刷します。 <a href="https://support.microsoft.com/ja-jp/windows/hardware/printer/view-a-printer-s-print-queue-in-windows" target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline underline-offset-2">Windowsの印刷キューを確認する手順</a></li>
+              <li>Windowsのテストページが出たら、<a href="#scanner-printer" className="font-bold text-blue-700 underline underline-offset-2">レシートプリンターの設定</a>で選択を確認し、テスト印刷します。</li>
+            </ol>
+            <Link href="/settings/system" className="mb-3 inline-flex min-h-9 items-center gap-2 rounded-lg px-1 text-sm font-bold text-blue-700 underline underline-offset-2"><Printer className="size-4" aria-hidden />システム状態でテスト印刷</Link>
+          </GuideDetails>
+        </div>
+      </Card>
+
+      <Card className="min-w-0 px-4 lg:col-span-2">
         <GuideDetails title="管理者向けの操作">
           <p className="text-sm leading-6 text-slate-700">Gitで取得した管理PCでは、クローン先の <code>fleet-board\\nfc-bridge</code> にインストール・再接続・アンインストール用のCMDがあります。</p>
           <h3 className="mt-3 text-sm font-black">アンインストール</h3>
@@ -173,19 +190,11 @@ function PrinterGuide() {
         <p role="alert" className="font-bold text-amber-950">{result.message}</p>
         <p className="mt-1 leading-6">
           {result.recovery === "connect" ? "ブラウザーがローカル接続の許可を求めた場合は「許可」を選びます。Bridgeに接続できないときは、" : ""}
-          ページ上部の「{BRIDGE_SETUP_LABEL}」から取得したファイルを開いてください。
+          ページ上部の「{BRIDGE_SETUP_LABEL}」から取得した .exe を実行してください。
           完了したら、この欄で「プリンターを探す」を押します。
         </p>
       </div> : result ? <p role={result.failed ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm font-bold", result.failed ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800")}>{result.message}</p> : null}
     </div>
-    <GuideDetails title="紙が出ないとき" className="mt-2 border-t border-slate-100">
-      <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
-        <li>プリンターの電源、USBケーブルの両端、用紙切れ・紙詰まり、カバーの閉まりを確認します。</li>
-        <li>Windowsの「プリンターとスキャナー」でTM-T88VIの印刷キューを開き、エラーや保留を確認します。「プリンターのプロパティ」からWindowsのテストページを印刷します。 <a href="https://support.microsoft.com/ja-jp/windows/hardware/printer/view-a-printer-s-print-queue-in-windows" target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline underline-offset-2">Windowsの印刷キューを確認する手順</a></li>
-        <li>Windowsのテストページが出たら、この画面で選択を確認し、テスト印刷します。</li>
-      </ol>
-      <Link href="/settings/system" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition hover:bg-slate-800"><Printer className="size-4" />システム状態でテスト印刷</Link>
-    </GuideDetails>
   </Card>;
 }
 
@@ -210,8 +219,8 @@ function CopyValue({ value }: { value: string }) {
   return <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2"><code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap px-1 font-bold text-slate-900">{value}</code><button type="button" onClick={() => void copy()} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-700 shadow-sm hover:bg-blue-50">{copied ? <Check className="size-4" /> : <Clipboard className="size-4" />}{copied ? "コピー済み" : "コピー"}</button></div>;
 }
 
-function GuideDetails({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
-  return <details className={cn("group", className)}>
+function GuideDetails({ title, children }: { title: string; children: React.ReactNode }) {
+  return <details className="group">
     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 py-2 text-sm font-bold text-slate-950 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
       {title}<ChevronDown aria-hidden className="size-4 shrink-0 text-slate-500 transition group-open:rotate-180" />
     </summary>
