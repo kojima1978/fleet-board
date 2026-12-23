@@ -39,15 +39,21 @@ export async function hasReceiptPrinter() {
 
 export type ReceiptPrinterSetup = { printers: string[]; selectedPrinter: string | null };
 
+export class ReceiptPrinterSetupError extends Error {
+  constructor(readonly recovery: "update" | "connect", message: string) {
+    super(message);
+  }
+}
+
 async function requestReceiptPrinterSetup<T>(options?: RequestInit) {
   let response: Response;
   try {
     const request = { ...options, cache: "no-store" as const, signal: AbortSignal.timeout(12000), targetAddressSpace: "loopback" };
     response = await fetch(`${NFC_BRIDGE_URL}/receipt-printer`, request);
   } catch {
-    throw new Error("この端末のBridgeに接続できません。セットアップを実行し、ブラウザーから接続を求められたら許可してください。");
+    throw new ReceiptPrinterSetupError("connect", "この端末のBridgeに接続できません");
   }
-  if (response.status === 404) throw new Error("Bridgeの更新が必要です。セットアップを実行してから、もう一度探してください。");
+  if (response.status === 404) throw new ReceiptPrinterSetupError("update", "Bridgeの更新が必要です");
   return readReceiptResponse<T>(response);
 }
 

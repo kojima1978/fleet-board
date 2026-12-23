@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronDown, Clipboard, Download, ExternalLink, LoaderCircle, MonitorDown, Nfc, Printer, QrCode, RefreshCw } from "lucide-react";
 import { reconnectScannerBridge, useNfcBridgeHealth, useQrBridgeHealth } from "@/lib/use-nfc-bridge";
-import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, saveReceiptPrinter, useReceiptPrinterStatus, type ReceiptPrinterSetup } from "@/lib/receipt-printer";
+import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, ReceiptPrinterSetupError, saveReceiptPrinter, useReceiptPrinterStatus, type ReceiptPrinterSetup } from "@/lib/receipt-printer";
 import { Button, Card, cn } from "./ui";
 
 const UNINSTALL_COMMAND = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \"& (Join-Path $env:LOCALAPPDATA 'FleetFlow\\NfcBridge\\uninstall.ps1')\"";
@@ -111,7 +111,7 @@ function PrinterGuide() {
   const [setup, setSetup] = useState<ReceiptPrinterSetup | null>(null);
   const [selection, setSelection] = useState("");
   const [pending, setPending] = useState<"list" | "save" | "print" | null>(null);
-  const [result, setResult] = useState<{ message: string; failed: boolean } | null>(null);
+  const [result, setResult] = useState<{ message: string; failed: boolean; recovery?: ReceiptPrinterSetupError["recovery"] } | null>(null);
 
   const perform = async (action: NonNullable<typeof pending>) => {
     setPending(action);
@@ -133,7 +133,11 @@ function PrinterGuide() {
       }
     } catch (error) {
       if (action === "list") setSetup(null);
-      setResult({ message: error instanceof Error ? error.message : "プリンターの操作に失敗しました。", failed: true });
+      setResult({
+        message: error instanceof Error ? error.message : "プリンターの操作に失敗しました。",
+        failed: true,
+        recovery: error instanceof ReceiptPrinterSetupError ? error.recovery : undefined,
+      });
     } finally {
       setPending(null);
     }
@@ -164,10 +168,17 @@ function PrinterGuide() {
       </div> : null}
       {setup?.printers.length === 0 ? <p role="status" className="text-sm text-amber-800">TM-T88VIが見つかりません。Windowsの「プリンターとスキャナー」に登録したら、もう一度探してください。</p> : null}
       {setup?.selectedPrinter ? <Button type="button" variant="secondary" className="min-h-12 w-full sm:w-auto" disabled={pending !== null || selection !== setup.selectedPrinter} onClick={() => void perform("print")}><Printer className="size-4" />{pending === "print" ? "送信中…" : "テスト印刷"}</Button> : null}
-      {result ? <div role={result.failed ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm font-bold", result.failed ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800")}>
-        <p>{result.message}</p>
-        {result.failed && !setup ? <a href="#bridge-setup" className="mt-1 inline-flex min-h-10 items-center text-blue-700 underline underline-offset-2">セットアップへ移動</a> : null}
-      </div> : null}
+      {result?.recovery ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-slate-800">
+        <p role="alert" className="font-bold text-amber-950">{result.message}</p>
+        {result.recovery === "connect" ? <p className="mt-1 leading-6">ブラウザーがローカル接続の許可を求めた場合は「許可」を選んでください。Bridgeを起動できない場合は、下のツールを実行します。</p> : <p className="mt-1 leading-6">プリンターをつないだWindows端末で更新します。既存の設定は引き継がれます。</p>}
+        <a href="/api/scanner/setup" className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 font-bold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+          <Download className="size-4 shrink-0" aria-hidden />{result.recovery === "update" ? "Bridge更新ツールをダウンロード" : "Bridgeセットアップをダウンロード"}
+        </a>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 leading-6">
+          <li>ブラウザーのダウンロード一覧で、取得した <code className="text-xs">FleetFlow-Setup</code> から始まるファイルを開きます。ファイル名はそのまま使います。</li>
+          <li>「セットアップ・起動が完了しました」と出たら、この画面に戻って「プリンターを探す」を押します。</li>
+        </ol>
+      </div> : result ? <p role={result.failed ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm font-bold", result.failed ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800")}>{result.message}</p> : null}
     </div>
     <GuideDetails title="紙が出ないとき" className="mt-2 border-t border-slate-100">
       <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
