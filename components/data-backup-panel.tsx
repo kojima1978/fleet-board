@@ -77,7 +77,7 @@ export function DataBackupPanel() {
   };
 
   const busy = status !== "idle";
-  return <div data-kiosk-auto-home-blocked={busy || summary !== null} className="w-full max-w-[760px] space-y-4">
+  return <div data-kiosk-auto-home-blocked={busy || summary !== null} className="w-full space-y-4">
     <Card className="p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-3 sm:gap-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><DatabaseBackup className="size-5" /></span>

@@ -31,7 +31,7 @@ export function ScannerGuide() {
   }[nfc];
   const qrText = { ready: "接続済み", "not-configured": "未設定", offline: "未接続" }[qr];
 
-  return <div className="grid w-full max-w-[1200px] min-w-0 gap-4">
+  return <div className="grid w-full min-w-0 gap-4">
     <Card id="bridge-setup" className="grid scroll-mt-24 gap-4 border-blue-200 bg-linear-to-br from-white via-white to-blue-50/70 p-4 md:grid-cols-[1fr_auto] md:items-center">
       <div className="flex min-w-0 items-start gap-3">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><MonitorDown className="size-5" aria-hidden /></span>

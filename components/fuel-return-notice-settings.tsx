@@ -49,7 +49,7 @@ export function FuelReturnNoticeSettings() {
   }
 
   const enabledCount = notices.filter((notice) => notice.displayMode !== "NONE").length;
-  return <Card data-kiosk-auto-home-blocked={resetting} className="w-full max-w-[900px] overflow-hidden border-slate-200 bg-white p-0">
+  return <Card data-kiosk-auto-home-blocked={resetting} className="w-full overflow-hidden border-slate-200 bg-white p-0">
     <div className="flex flex-wrap items-start gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Fuel className="size-5" /></span>
       <div className="mr-auto min-w-0"><h3 className="text-base font-black text-slate-900">ガソリン残量別の案内</h3><p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">利用開始時と返却時の案内を残量ごとに設定します。音声は共用端末だけで1回再生します。音声ファイルがないときは、メッセージを端末の読み上げで読みます。</p></div>

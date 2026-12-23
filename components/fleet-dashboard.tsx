@@ -598,10 +598,10 @@ export function FleetDashboard({ view }: { view: DashboardView }) {
           {activeVehicles.length === 0 ? <TimelineEmptyState /> : timelineMode === "chart" ? <Card className="min-w-0 overflow-hidden"><TimelinePanelHeader mode={timelineMode} onChange={setTimelineMode} /><Timeline data={data} openReserve={openReserve} openEdit={openEdit} mutate={mutate} actorName={employee?.name ?? "共用端末"} highlightTripId={confirmedTrip?.id} timelineDate={timelineDate} timelineDays={timelineDays} setTimelineDate={setTimelineDate} setTimelineDays={setTimelineDays} /></Card> : <TimelineList data={data} openEdit={openEdit} mutate={mutate} mode={timelineMode} onChange={setTimelineMode} timelineDate={timelineDate} listDays={timelineListDays} setTimelineDate={setTimelineDate} setListDays={setTimelineListDays} />}
         </> : null}
 
-        {view === "settingsEmployees" || view === "settingsDepartments" || view === "settingsVehicles" || view === "settingsSpots" || view === "settingsData" || view === "settingsSystem" || view === "settingsScanner" || view === "settingsReturnGuidance" || view === "settingsEmergency" ? <div className="space-y-5">
+        {view === "settingsEmployees" || view === "settingsDepartments" || view === "settingsVehicles" || view === "settingsSpots" || view === "settingsData" || view === "settingsSystem" || view === "settingsScanner" || view === "settingsReturnGuidance" || view === "settingsEmergency" ? <div className="w-full min-w-0 max-w-7xl space-y-5">
             <PageHeading eyebrow="管理設定" help={SETTINGS_HELP[view]} title={view === "settingsEmployees" ? "社員登録" : view === "settingsDepartments" ? "部署" : view === "settingsVehicles" ? "車両登録" : view === "settingsSpots" ? "駐車区画" : view === "settingsSystem" ? "システム状態" : view === "settingsScanner" ? "機器接続ガイド" : view === "settingsReturnGuidance" ? "案内設定" : view === "settingsEmergency" ? "緊急時" : "データ保存・復元"} description={view === "settingsEmployees" ? "利用者となる社員、社員証のNFCタグ、社員QRを管理します。" : view === "settingsDepartments" ? "社員が所属する部署の追加・名前の変更・並び順を管理します。" : view === "settingsVehicles" ? "利用する社用車、車両のNFCタグ、車両QRを管理します。" : view === "settingsSpots" ? "配置図で区画を選び、区画番号と用途（一時・お客様用・専用・仮置き）を変更します。" : view === "settingsSystem" ? "アプリ、データベース、バックアップ、NFC・QRとレシートプリンターの状態を確認します。" : view === "settingsScanner" ? "NFC・QRリーダーとレシートプリンターの設定・復旧手順を確認できます。" : view === "settingsReturnGuidance" ? "給油と駐車操作のメッセージ・音声を管理します。" : view === "settingsEmergency" ? "システム障害時に手書き運用へ切り替えるための用紙を印刷します。" : "FleetFlowの全データをJSONで保存し、必要なときに一括復元します。"} />
             <SettingsNavigation view={view} />
-            {view === "settingsEmergency" ? <EmergencyToolsPanel /> : view === "settingsSystem" ? <SystemStatusPanel system={data.system} syncState={syncState} nfcStatus={nfcHealth} qrStatus={qrHealth} /> : view === "settingsReturnGuidance" ? <GuidanceSettings /> : view === "settingsScanner" ? <ScannerGuide /> : view === "settingsData" ? <DataBackupPanel /> : view === "settingsSpots" ? <SpotRoleSettings data={data} mutate={mutate} /> : view === "settingsDepartments" ? <DepartmentSettings data={data} mutate={mutate} /> : <><div className={cn("flex flex-wrap items-end justify-between gap-2", view === "settingsEmployees" ? "max-w-[1080px]" : "max-w-[1120px]")}><div><p className="text-xs font-bold text-blue-600">日常管理</p><h3 className="mt-0.5 text-lg font-black">{view === "settingsEmployees" ? "社員情報" : "車両情報"}</h3></div><p className="text-xs text-slate-500">検索・登録・変更をこの一覧から行えます</p></div><SettingsPanelV2 kind={view === "settingsEmployees" ? "employee" : "vehicle"} data={data} mutate={mutate} /></>}
+            {view === "settingsEmergency" ? <EmergencyToolsPanel /> : view === "settingsSystem" ? <SystemStatusPanel system={data.system} syncState={syncState} nfcStatus={nfcHealth} qrStatus={qrHealth} /> : view === "settingsReturnGuidance" ? <GuidanceSettings /> : view === "settingsScanner" ? <ScannerGuide /> : view === "settingsData" ? <DataBackupPanel /> : view === "settingsSpots" ? <SpotRoleSettings data={data} mutate={mutate} /> : view === "settingsDepartments" ? <DepartmentSettings data={data} mutate={mutate} /> : <><div className="flex flex-wrap items-end justify-between gap-2"><div><p className="text-xs font-bold text-blue-600">日常管理</p><h3 className="mt-0.5 text-lg font-black">{view === "settingsEmployees" ? "社員情報" : "車両情報"}</h3></div><p className="text-xs text-slate-500">検索・登録・変更をこの一覧から行えます</p></div><SettingsPanelV2 kind={view === "settingsEmployees" ? "employee" : "vehicle"} data={data} mutate={mutate} /></>}
           </div> : null}
       </main>
 
@@ -1102,14 +1102,36 @@ function TimelineList({ data, openEdit, mutate, mode, onChange, timelineDate, li
   {selectedMaintenance && selectedVehicle && selectedMaintenance.status === "SCHEDULED" ? <ScheduledMaintenancePopover key={selectedMaintenance.id} maintenance={selectedMaintenance} vehicle={selectedVehicle} now={now} onStart={() => router.push(`/?sendOutMaintenance=${selectedMaintenance.id}`)} onClose={() => setSelectedMaintenanceId(null)} className="fixed inset-x-4 bottom-4 z-40" /> : null}</>;
 }
 
-function SettingsNavigation({ view }: { view: "settingsEmployees" | "settingsDepartments" | "settingsVehicles" | "settingsSpots" | "settingsData" | "settingsSystem" | "settingsScanner" | "settingsReturnGuidance" | "settingsEmergency" }) {
-  const itemClass = "whitespace-nowrap rounded-lg px-4 py-2 text-sm font-bold transition";
-  const itemTone = (active: boolean) => active ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700";
-  return <nav aria-label="設定メニュー" className="flex w-full max-w-[900px] justify-between overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm"><Link href="/settings/vehicles" className={cn(itemClass, itemTone(view === "settingsVehicles"))}>車両登録</Link><Link href="/settings/employees" className={cn(itemClass, itemTone(view === "settingsEmployees"))}>社員登録</Link><Link href="/settings/departments" className={cn(itemClass, itemTone(view === "settingsDepartments"))}>部署</Link><Link href="/settings/spots" className={cn(itemClass, itemTone(view === "settingsSpots"))}>駐車区画</Link><Link href="/settings/return-guidance" className={cn(itemClass, itemTone(view === "settingsReturnGuidance"))}>案内設定</Link><Link href="/settings/system" className={cn(itemClass, itemTone(view === "settingsSystem"))}>システム</Link><Link href="/settings/scanner" className={cn(itemClass, itemTone(view === "settingsScanner"))}>機器接続ガイド</Link><Link href="/settings/data" className={cn(itemClass, itemTone(view === "settingsData"))}>データ保存・復元</Link><Link href="/settings/emergency" className={cn(itemClass, itemTone(view === "settingsEmergency"))}>緊急時</Link></nav>;
+const SETTINGS_NAV_ITEMS = [
+  { view: "settingsVehicles", href: "/settings/vehicles", label: "車両登録" },
+  { view: "settingsEmployees", href: "/settings/employees", label: "社員登録" },
+  { view: "settingsDepartments", href: "/settings/departments", label: "部署" },
+  { view: "settingsSpots", href: "/settings/spots", label: "駐車区画" },
+  { view: "settingsReturnGuidance", href: "/settings/return-guidance", label: "案内設定" },
+  { view: "settingsSystem", href: "/settings/system", label: "システム" },
+  { view: "settingsScanner", href: "/settings/scanner", label: "機器接続ガイド" },
+  { view: "settingsData", href: "/settings/data", label: "データ保存・復元" },
+  { view: "settingsEmergency", href: "/settings/emergency", label: "緊急時" },
+] as const;
+
+function SettingsNavigation({ view }: { view: (typeof SETTINGS_NAV_ITEMS)[number]["view"] }) {
+  return <nav aria-label="設定メニュー" className="flex w-full gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+    {SETTINGS_NAV_ITEMS.map(item => <Link
+      key={item.view}
+      href={item.href}
+      aria-current={view === item.view ? "page" : undefined}
+      className={cn(
+        "flex min-h-10 flex-[1_0_auto] items-center justify-center whitespace-nowrap rounded-lg px-3 text-sm font-bold transition focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-500",
+        view === item.view ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+      )}
+    >
+      {item.label}
+    </Link>)}
+  </nav>;
 }
 
 function EmergencyToolsPanel() {
-  return <Card className="w-full max-w-[760px] overflow-hidden border-slate-200 bg-white p-0">
+  return <Card className="w-full overflow-hidden border-slate-200 bg-white p-0">
     <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Printer className="size-5" /></span>
       <div className="min-w-0">

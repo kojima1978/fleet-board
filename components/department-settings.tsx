@@ -49,7 +49,7 @@ export function DepartmentSettings({ data, mutate }: { data: DashboardData; muta
     }
   };
 
-  return <div data-kiosk-auto-home-blocked={busyId !== null || newName !== ""} className="grid w-full max-w-[1092px] gap-3 xl:grid-cols-[minmax(0,760px)_320px]">
+  return <div data-kiosk-auto-home-blocked={busyId !== null || newName !== ""} className="grid w-full gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
     <div className="min-w-0 space-y-3">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-100 px-4 py-2.5"><h3 className="text-sm font-black">利用中の部署<span className="ml-1.5 text-xs font-bold text-slate-400">{active.length}件</span></h3><span className="text-xs text-slate-500">この順に社員画面の選択肢へ並びます</span></div>

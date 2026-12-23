@@ -735,7 +735,7 @@ export function SettingsPanelV2({ kind, data, mutate }: { kind: "employee" | "ve
 
   return (
     <>
-      <div className={cn("w-full space-y-5", kind === "employee" ? "max-w-[1080px]" : "max-w-[1280px]")}>
+      <div className="w-full min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs text-slate-500 shadow-sm">
         <span>
           <b className="text-slate-800">FleetFlow {data.system.appVersion}</b> ・ {data.system.environment === "production" ? "本番環境" : "開発環境"}

@@ -42,7 +42,7 @@ export function SpotRoleSettings({ data, mutate }: { data: DashboardData; mutate
   const [draftFrontIds, setDraftFrontIds] = useState<string[]>([]);
   const frontIds = selected ? draftFrontIds : [];
   const sortedSpots = [...data.spots].sort((a, b) => a.code.localeCompare(b.code, "ja", { numeric: true }));
-  return <div className="grid w-full max-w-[1092px] gap-3 xl:grid-cols-[minmax(0,760px)_320px]">
+  return <div className="grid w-full gap-3 xl:grid-cols-[minmax(0,1fr)_320px]">
     <Card className="p-3 md:p-4">
       <p className="mb-2 text-xs font-bold text-slate-500">変更する区画を配置図からタップしてください</p>
       <div className="@container relative mx-auto aspect-[950/525] overflow-hidden rounded-xl border border-slate-200 bg-white" style={{ width: "min(100%, calc((100vh - 290px) * 1.81))" }}>
