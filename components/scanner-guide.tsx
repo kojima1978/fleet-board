@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Clipboard, Download, ExternalLink, LoaderCircle, Nfc, Printer, QrCode, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Clipboard, Download, ExternalLink, LoaderCircle, MonitorDown, Nfc, Printer, QrCode, RefreshCw } from "lucide-react";
 import { reconnectScannerBridge, useNfcBridgeHealth, useQrBridgeHealth } from "@/lib/use-nfc-bridge";
 import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, saveReceiptPrinter, useReceiptPrinterStatus, type ReceiptPrinterSetup } from "@/lib/receipt-printer";
 import { Button, Card, cn } from "./ui";
@@ -29,82 +29,82 @@ export function ScannerGuide() {
   }[nfc];
   const qrText = { ready: "接続済み", "not-configured": "未設定", offline: "未接続" }[qr];
 
-  return <div className="grid w-full max-w-[1132px] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-    <Card id="bridge-setup" className="scroll-mt-24 p-4 sm:p-5 lg:col-span-2">
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
-        <div className="max-w-xl">
-          <h3 className="text-base font-black text-slate-950">この端末のセットアップ</h3>
-          <p className="mt-1 text-sm leading-6 text-slate-600">機器をつなぐWindows端末で、普段使うFleetFlowのURLから実行します。ダウンロードしたファイルは、名前を変えずに開いてください。</p>
+  return <div className="grid w-full max-w-[1200px] min-w-0 gap-4">
+    <Card id="bridge-setup" className="grid scroll-mt-24 gap-4 border-blue-200 bg-linear-to-br from-white via-white to-blue-50/70 p-4 md:grid-cols-[1fr_auto] md:items-center">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-100 text-blue-700"><MonitorDown className="size-5" aria-hidden /></span>
+        <div>
+          <h3 className="text-lg font-black text-slate-950">この端末のセットアップ</h3>
+          <p className="mt-1 text-sm leading-relaxed text-slate-600">機器をつなぐWindows端末で、普段使うURLからダウンロードし、ファイル名を変えずに実行します。</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">初回導入・更新・修復に対応。入口では「この端末の使い方」で「共用端末」を選びます。</p>
         </div>
-        <a href="/api/scanner/setup" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white transition hover:bg-blue-700"><Download className="size-4 shrink-0" />セットアップツールをダウンロード</a>
       </div>
-      <p className="mt-2 text-sm text-slate-600">初回導入・更新・修復に使えます。入口では画面右上の「この端末の使い方」で「共用端末」を選びます。</p>
-      <nav aria-label="機器別の設定" className="mt-3 flex flex-wrap gap-2">
-        <DeviceLink href="#scanner-nfc" icon={<Nfc className="size-4" />}>NFCリーダー</DeviceLink>
-        <DeviceLink href="#scanner-qr" icon={<QrCode className="size-4" />}>QRスキャナ</DeviceLink>
-        <DeviceLink href="#scanner-printer" icon={<Printer className="size-4" />}>レシートプリンター</DeviceLink>
-      </nav>
+      <a href="/api/scanner/setup" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-center text-sm font-bold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"><Download className="size-4 shrink-0" aria-hidden />セットアップツールをダウンロード</a>
     </Card>
 
-    <Card id="scanner-status" className="scroll-mt-24 p-4 lg:sticky lg:top-36 lg:col-start-2 lg:row-start-2">
-      <h3 className="text-base font-black text-slate-950">この端末の接続状態</h3>
-      <div className="mt-3 space-y-2">
-        <Status icon={<Nfc className="size-4" />} label="NFCリーダー" ready={nfc === "ready"} text={nfcText} />
-        <Status icon={<QrCode className="size-4" />} label="QRスキャナ" ready={qr === "ready"} text={qrText} />
-        <Status icon={<Printer className="size-4" />} label="レシートプリンター" ready={false} text={receiptPrinterDetails[printer].label} />
+    <Card id="scanner-status" className="scroll-mt-24 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-black text-slate-950">この端末の接続状態</h3>
+        <Button type="button" variant="ghost" className="md:min-h-9" onClick={() => void reconnect()} disabled={reconnecting}>
+          {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
+        </Button>
       </div>
-      <Button type="button" variant="ghost" className="mt-3 w-full" onClick={() => void reconnect()} disabled={reconnecting}>
-        {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-        {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
-      </Button>
+      <nav aria-label="機器別の設定" className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
+        <Status href="#scanner-nfc" icon={<Nfc className="size-4" />} label="NFCリーダー" tone={nfc === "ready" ? "healthy" : nfc === "offline" ? "error" : nfc === "no-reader" ? "warning" : "neutral"} text={nfcText} />
+        <Status href="#scanner-qr" icon={<QrCode className="size-4" />} label="QRスキャナ" tone={qr === "ready" ? "healthy" : qr === "offline" ? "warning" : "neutral"} text={qrText} />
+        <Status href="#scanner-printer" icon={<Printer className="size-4" />} label="レシートプリンター" tone={receiptPrinterDetails[printer].tone} text={receiptPrinterDetails[printer].label} />
+      </nav>
       {reconnectMessage ? <p role="status" className={cn("mt-3 rounded-xl p-3 text-xs font-bold leading-5", reconnectMessage.startsWith("Bridge") ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800")}>{reconnectMessage}</p> : null}
     </Card>
 
-    <div className="grid min-w-0 gap-4 lg:col-start-1 lg:row-start-2">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card id="scanner-nfc" className="scroll-mt-24 p-4">
-          <h3 className="flex items-center gap-2 text-base font-black"><Nfc className="size-5 text-blue-600" />NFCリーダー</h3>
-          <p className="mt-1 text-xs font-bold text-slate-500">Sony RC-S300／RC-S380</p>
-          <p className="mt-2 text-sm leading-6 text-slate-700">SonyのNFCポートソフトウェアを導入し、リーダーをUSB接続します。接続状態を確認し、登録済みの社員証や車両タグをかざします。</p>
+    <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <Card id="scanner-nfc" className="flex scroll-mt-24 flex-col items-start p-4">
+          <DeviceHeading icon={<Nfc className="size-5" />} title="NFCリーダー" model="Sony RC-S300／RC-S380" />
+          <p className="mb-1 mt-2 flex-1 text-sm leading-6 text-slate-700">SonyのNFCポートソフトウェアを導入し、リーダーをUSB接続します。接続状態を確認し、登録済みの社員証や車両タグをかざします。</p>
           <DriverLink href="https://www.sony.co.jp/Products/felica/consumer/support/download/nfcportsoftware.html">Sony公式ドライバー</DriverLink>
         </Card>
-        <Card id="scanner-qr" className="scroll-mt-24 p-4">
-          <h3 className="flex items-center gap-2 text-base font-black"><QrCode className="size-5 text-blue-600" />QRスキャナ</h3>
-          <p className="mt-1 text-xs font-bold text-slate-500">DENSO QK30-U</p>
-          <p className="mt-2 text-sm leading-6 text-slate-700">Active USB-COMドライバーを導入し、USB-COMモードで接続します。読取の終端はCRまたはCR/LF、標準の通信速度は9600bpsです。</p>
+        <Card id="scanner-qr" className="flex scroll-mt-24 flex-col items-start p-4">
+          <DeviceHeading icon={<QrCode className="size-5" />} title="QRスキャナ" model="DENSO QK30-U" />
+          <p className="mb-1 mt-2 flex-1 text-sm leading-6 text-slate-700">Active USB-COMドライバーを導入し、USB-COMモードで接続します。読取の終端はCRまたはCR/LF、標準の通信速度は9600bpsです。</p>
           <DriverLink href="https://www.denso-wave.com/ja/adcd/product/scanner/qk30/dl/">DENSO公式ドライバー・取扱説明書</DriverLink>
         </Card>
       </div>
 
       <PrinterGuide />
 
-      <Card className="divide-y divide-slate-100 px-4">
-        <details className="py-2">
-          <summary className="cursor-pointer rounded-lg py-2 text-sm font-black text-slate-950">NFC・QRが接続できない場合</summary>
+      <Card className="min-w-0 divide-y divide-slate-100 px-4 lg:col-span-2">
+        <GuideDetails title="NFC・QRが接続できない場合">
           <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-slate-700">
             <li>USBを挿し直して数秒待ちます。認識されない場合は、USBハブを外して直接つなぎます。</li>
             <li><a href="#scanner-status" className="font-bold text-blue-700 underline underline-offset-2">接続状態</a>の「NFC・QRを再接続」を押します。</li>
             <li>復旧しない場合は、<a href="#bridge-setup" className="font-bold text-blue-700 underline underline-offset-2">セットアップツール</a>を再実行します。現在の設定を使ってBridgeが修復されます。</li>
           </ol>
-        </details>
-        <details className="py-2">
-          <summary className="cursor-pointer rounded-lg py-2 text-sm font-black text-slate-950">管理者向けの操作</summary>
+        </GuideDetails>
+        <GuideDetails title="管理者向けの操作">
           <p className="text-sm leading-6 text-slate-700">Gitで取得した管理PCでは、クローン先の <code>fleet-board\\nfc-bridge</code> にインストール・再接続・アンインストール用のCMDがあります。</p>
           <h3 className="mt-3 text-sm font-black">アンインストール</h3>
           <p className="mt-1 text-sm leading-6 text-slate-700">コマンドをコピーして「Windowsキー＋R」に貼り付けます。確認で同意すると、この端末のBridgeを削除します。</p>
           <div className="mb-3"><CopyValue value={UNINSTALL_COMMAND} /></div>
-        </details>
+        </GuideDetails>
       </Card>
     </div>
   </div>;
 }
 
-function DeviceLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
-  return <a href={href} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">{icon}{children}</a>;
+function DeviceHeading({ icon, title, model }: { icon: React.ReactNode; title: string; model?: string }) {
+  return <div className="flex min-w-0 items-center gap-3">
+    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700" aria-hidden>{icon}</span>
+    <div>
+      <h3 className="text-base font-black text-slate-950">{title}</h3>
+      {model ? <p className="text-xs font-semibold text-slate-600">{model}</p> : null}
+    </div>
+  </div>;
 }
 
 function DriverLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <a href={href} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-10 items-center gap-1 text-sm font-bold text-blue-700 underline underline-offset-2">{children}<ExternalLink className="size-3.5 shrink-0" /></a>;
+  return <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-slate-50 px-3 text-sm font-bold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:min-h-9">{children}<ExternalLink className="size-3.5 shrink-0" aria-hidden /></a>;
 }
 
 function PrinterGuide() {
@@ -140,40 +140,43 @@ function PrinterGuide() {
   };
 
   return <Card id="scanner-printer" className="scroll-mt-24 p-4 sm:p-5">
-    <h3 className="flex items-center gap-2 text-base font-black"><Printer className="size-5 text-blue-600" />レシートプリンター（TM-T88VI）</h3>
-    <p className="mt-2 text-sm leading-6 text-slate-700">この端末にUSB接続して電源を入れ、エプソンのドライバーを導入します。Windowsの印刷設定で用紙幅を80mmに合わせてください。</p>
-    <DriverLink href="https://www.epson.jp/support/portal/download/tm886s011b.htm">エプソン公式ドライバー</DriverLink>
-    <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
-      <Button type="button" variant={setup ? "ghost" : "primary"} disabled={pending !== null} onClick={() => void perform("list")}>
-        <RefreshCw className={cn("size-4", pending === "list" && "animate-spin")} />{pending === "list" ? "確認中…" : "プリンターを探す"}
-      </Button>
-      {setup?.selectedPrinter ? <p className="break-words text-sm text-slate-700">設定済み <strong>{setup.selectedPrinter}</strong></p> : null}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <DeviceHeading icon={<Printer className="size-5" />} title="レシートプリンター（TM-T88VI）" />
+      <DriverLink href="https://www.epson.jp/support/portal/download/tm886s011b.htm">エプソン公式ドライバー</DriverLink>
+    </div>
+    <p className="mt-2 text-sm leading-6 text-slate-700">USBで接続し、電源を入れます。ドライバーを導入し、Windowsの印刷設定で用紙幅を80mmに合わせます。</p>
+    <div className="mt-3 space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant={setup ? "ghost" : "primary"} className="w-full sm:w-auto md:min-h-10" disabled={pending !== null} onClick={() => void perform("list")}>
+          <RefreshCw className={cn("size-4", pending === "list" && "animate-spin")} />{pending === "list" ? "確認中…" : "プリンターを探す"}
+        </Button>
+        {setup?.selectedPrinter ? <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-slate-700"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800"><Check className="size-3.5" aria-hidden />設定済み</span><strong className="wrap-anywhere">{setup.selectedPrinter}</strong></p> : null}
+      </div>
       {setup && setup.printers.length > 0 ? <div>
         <label htmlFor="receipt-printer" className="text-sm font-bold">この端末のレシートプリンター</label>
         <div className="mt-1 flex flex-wrap gap-2">
-          <select id="receipt-printer" value={selection} disabled={pending !== null} onChange={event => { setSelection(event.target.value); setResult(null); }} className="min-h-11 w-full min-w-0 flex-1 basis-52 rounded-xl border border-slate-300 bg-white px-3 text-sm">
+          <select id="receipt-printer" value={selection} disabled={pending !== null} onChange={event => { setSelection(event.target.value); setResult(null); }} className="min-h-12 w-full min-w-0 flex-1 basis-52 rounded-xl border border-slate-300 bg-white px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
             <option value="">選択してください</option>
             {setup.printers.map(name => <option key={name} value={name}>{name}</option>)}
           </select>
-          <Button type="button" disabled={pending !== null || !selection || selection === setup.selectedPrinter} onClick={() => void perform("save")}>{pending === "save" ? "保存中…" : "この端末に保存"}</Button>
+          <Button type="button" className="min-h-12 w-full sm:w-auto" disabled={pending !== null || !selection || selection === setup.selectedPrinter} onClick={() => void perform("save")}>{pending === "save" ? "保存中…" : "この端末に保存"}</Button>
         </div>
       </div> : null}
       {setup?.printers.length === 0 ? <p role="status" className="text-sm text-amber-800">TM-T88VIが見つかりません。Windowsの「プリンターとスキャナー」に登録したら、もう一度探してください。</p> : null}
-      {setup?.selectedPrinter ? <Button type="button" variant="secondary" disabled={pending !== null || selection !== setup.selectedPrinter} onClick={() => void perform("print")}><Printer className="size-4" />{pending === "print" ? "送信中…" : "テスト印刷"}</Button> : null}
-      {result ? <div role={result.failed ? "alert" : "status"} className={cn("text-sm font-bold", result.failed ? "text-rose-700" : "text-emerald-800")}>
+      {setup?.selectedPrinter ? <Button type="button" variant="secondary" className="min-h-12 w-full sm:w-auto" disabled={pending !== null || selection !== setup.selectedPrinter} onClick={() => void perform("print")}><Printer className="size-4" />{pending === "print" ? "送信中…" : "テスト印刷"}</Button> : null}
+      {result ? <div role={result.failed ? "alert" : "status"} className={cn("rounded-lg px-3 py-2 text-sm font-bold", result.failed ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800")}>
         <p>{result.message}</p>
         {result.failed && !setup ? <a href="#bridge-setup" className="mt-1 inline-flex min-h-10 items-center text-blue-700 underline underline-offset-2">セットアップへ移動</a> : null}
       </div> : null}
     </div>
-    <details className="mt-4 border-t border-slate-100 pt-3">
-      <summary className="cursor-pointer py-1 text-sm font-black text-slate-900">紙が出ないとき</summary>
+    <GuideDetails title="紙が出ないとき" className="mt-2 border-t border-slate-100">
       <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm leading-6 text-slate-700">
         <li>プリンターの電源、USBケーブルの両端、用紙切れ・紙詰まり、カバーの閉まりを確認します。</li>
         <li>Windowsの「プリンターとスキャナー」でTM-T88VIの印刷キューを開き、エラーや保留を確認します。「プリンターのプロパティ」からWindowsのテストページを印刷します。 <a href="https://support.microsoft.com/ja-jp/windows/hardware/printer/view-a-printer-s-print-queue-in-windows" target="_blank" rel="noreferrer" className="font-bold text-blue-700 underline underline-offset-2">Windowsの印刷キューを確認する手順</a></li>
         <li>Windowsのテストページが出たら、この画面で選択を確認し、テスト印刷します。</li>
       </ol>
       <Link href="/settings/system" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white transition hover:bg-slate-800"><Printer className="size-4" />システム状態でテスト印刷</Link>
-    </details>
+    </GuideDetails>
   </Card>;
 }
 
@@ -198,6 +201,29 @@ function CopyValue({ value }: { value: string }) {
   return <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2"><code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap px-1 font-bold text-slate-900">{value}</code><button type="button" onClick={() => void copy()} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-blue-700 shadow-sm hover:bg-blue-50">{copied ? <Check className="size-4" /> : <Clipboard className="size-4" />}{copied ? "コピー済み" : "コピー"}</button></div>;
 }
 
-function Status({ icon, label, ready, text }: { icon: React.ReactNode; label: string; ready: boolean; text: string }) {
-  return <div className="flex items-center gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-3"><span className={cn("grid size-8 place-items-center rounded-lg", ready ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700")}>{icon}</span><span className="mr-auto text-sm font-bold">{label}</span><span className={cn("text-xs font-black", ready ? "text-emerald-700" : "text-amber-700")}>{text}</span></div>;
+function GuideDetails({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
+  return <details className={cn("group", className)}>
+    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-1 py-2 text-sm font-bold text-slate-950 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-blue-600 [&::-webkit-details-marker]:hidden">
+      {title}<ChevronDown aria-hidden className="size-4 shrink-0 text-slate-500 transition group-open:rotate-180" />
+    </summary>
+    {children}
+  </details>;
+}
+
+const statusStyles = {
+  healthy: "bg-emerald-50 text-emerald-800",
+  warning: "bg-amber-50 text-amber-800",
+  error: "bg-rose-50 text-rose-800",
+  neutral: "bg-slate-100 text-slate-600",
+};
+
+function Status({ href, icon, label, tone, text }: { href: string; icon: React.ReactNode; label: string; tone: keyof typeof statusStyles; text: string }) {
+  return <a href={href} className="group grid min-h-24 min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-start gap-x-1 gap-y-1.5 rounded-xl border border-slate-200 px-2.5 py-2.5 text-slate-800 transition hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:min-h-16 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-x-2.5 sm:px-3">
+    <span className="grid size-8 place-items-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-blue-100 group-hover:text-blue-700" aria-hidden>{icon}</span>
+    <span className="col-span-2 row-start-2 min-w-0 leading-tight sm:col-span-1 sm:col-start-2 sm:row-start-1">
+      <span className="block text-xs font-bold sm:text-sm">{label}</span>
+      <span className={cn("mt-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold sm:text-xs", statusStyles[tone])}>{text}</span>
+    </span>
+    <ChevronDown aria-hidden className="col-start-2 row-start-1 mt-1 size-3.5 shrink-0 text-slate-500 sm:col-start-3 sm:mt-0" />
+  </a>;
 }
