@@ -1,9 +1,9 @@
 # ER図
 
-DBの表と関係を図にしたものです。定義の正本は`prisma/schema.prisma`と`prisma/migrations`の移行SQLで、各表の内容は[仕様書の「8. データモデル」](仕様書.md#8-データモデル)にあります。表や関係を変えたら、この図も直してください。
+DBの表と関係を図にしたものです。定義の正本は [Prismaスキーマ](../prisma/schema.prisma) と [移行SQL](../prisma/migrations) で、各表の内容は [仕様書の「8. データモデル」](仕様書.md#8-データモデル) にあります。表や関係を変えたら、この図も直してください。
 
 - 図はMermaidで書いています。GitHubやVS Code（Mermaid対応の拡張機能）でそのまま図として表示されます。
-- 項目は主キー・外部キー・一意項目と、関係を読むのに必要なものだけを載せています。`createdAt`、`updatedAt`、`version`（楽観的ロック）などは省いています。
+- 項目は主キー・外部キー・一意項目と、関係を読むのに必要なものを載せています。作成・更新日時や `version`（楽観的ロック）などは原則省略しています。
 - 線の記号は、`||`が「必ず1」、`|o`が「0か1」、`o{`が「0以上」を表します。
 
 ## 1. 社員・車両・駐車場・利用
@@ -45,7 +45,7 @@ erDiagram
         String departmentId FK
         String name
         String email UK "任意"
-        String qrToken UK "QR用・不変"
+        String qrToken UK "社員番号から独立・再発行可"
         Boolean active
     }
     VehicleNumber {
@@ -58,7 +58,7 @@ erDiagram
         String parkingSpotId FK,UK "今停めている区画"
         String name
         String plateNumber UK
-        String qrToken UK "QR用・不変"
+        String qrToken UK "車両番号から独立・再発行可"
         VehicleStatus status
         Int fuelLevel "0から8の残量コード、未登録はnull"
         Boolean active
@@ -87,7 +87,10 @@ erDiagram
         DateTime plannedEnd
         DateTime actualStart
         DateTime actualEnd
-        String returnSpotCode "返却した区画"
+        String returnQrToken UK "レシートの返却用QR・任意"
+        String returnSpotCode "返却時点の区画番号・外部キーなし"
+        Int returnFuelLevel "返却時の残量・任意"
+        Int previousFuelLevel "返却取り消しで復元する残量・任意"
         DateTime snapshotCapturedAt "開始時点の写しを取った日時"
     }
     VehicleMaintenance {
@@ -182,7 +185,9 @@ erDiagram
 | `ParkingSpotFront` | 自分自身を手前の区画にできない。区画を消すと一緒に消える |
 | `NfcAssignment` | `employeeId`と`vehicleId`はどちらか一方だけに値が入る。有効な割り当て（`validTo`がnull）は、タグ・社員・車両ごとに1件まで |
 | `Employee`、`Vehicle` | 有効なもの（`active`がtrue）の中で、同じ社員番号・車両番号は1件まで |
-| `Trip` | 利用中（`IN_USE`）は車両ごと・社員ごとに1件まで。状態と実績日時の組み合わせが合っていること |
+| `Trip` | 利用中（`IN_USE`）は車両ごと・社員ごとに1件まで。状態と実績日時の組み合わせが合っていること。開始時点の写しは記録後に上書き・消去できない |
 | `VehicleMaintenance` | 整備中（`ACTIVE`）は車両ごとに1件まで |
 | `AuditLog` | 社員を消しても履歴は残し、`actorEmployeeId`をnullにする。名前は`actorName`に残る |
 | 各案内の`audioId` | 一意。音声を消すと参照はnullになる |
+
+レシートの返却用QRは [返却用QRの移行SQL](../prisma/migrations/20261204100000_add_trip_return_qr/migration.sql) で追加した `Trip.returnQrToken` を参照します。発行済みの値は一意で、未発行の記録は `NULL` です。レシートの読み取りで返却へ進めるのは、対応する利用が利用中の間です。
