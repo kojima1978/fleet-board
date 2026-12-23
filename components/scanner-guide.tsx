@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Clipboard, Download, ExternalLink, LoaderCircle, MonitorDown, Nfc, Printer, QrCode, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Clipboard, Download, ExternalLink, LoaderCircle, MonitorDown, Nfc, Printer, QrCode, RefreshCw, Search } from "lucide-react";
 import { reconnectScannerBridge, useNfcBridgeHealth, useQrBridgeHealth } from "@/lib/use-nfc-bridge";
 import { listReceiptPrinters, printTestReceipt, receiptPrinterDetails, ReceiptPrinterSetupError, saveReceiptPrinter, useReceiptPrinterStatus, type ReceiptPrinterSetup } from "@/lib/receipt-printer";
 import { Button, Card, cn } from "./ui";
@@ -46,13 +46,10 @@ export function ScannerGuide() {
     <Card id="scanner-status" className="scroll-mt-24 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-black text-slate-950">この端末の接続状態</h3>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <a href="#scanner-troubleshooting" className="inline-flex min-h-11 items-center text-sm font-bold text-blue-700 underline underline-offset-2 md:min-h-9">トラブル対応</a>
-          <Button type="button" variant="ghost" className="md:min-h-9" onClick={() => void reconnect()} disabled={reconnecting}>
-            {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
-          </Button>
-        </div>
+        <Button type="button" variant="ghost" className="md:min-h-9" onClick={() => void reconnect()} disabled={reconnecting}>
+          {reconnecting ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+          {reconnecting ? "再接続中…" : "NFC・QRを再接続"}
+        </Button>
       </div>
       <nav aria-label="機器別の設定" className="mt-2 grid grid-cols-3 gap-2 sm:gap-3">
         <Status href="#scanner-nfc" icon={<Nfc className="size-4" />} label="NFCリーダー" tone={nfc === "ready" ? "healthy" : nfc === "offline" ? "error" : nfc === "no-reader" ? "warning" : "neutral"} text={nfcText} />
@@ -161,6 +158,9 @@ function PrinterGuide() {
     }
   };
 
+  const hasPrinters = Boolean(setup?.printers.length);
+  const searching = pending === "list";
+
   return <Card id="scanner-printer" className="scroll-mt-24 p-4 sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <DeviceHeading icon={<Printer className="size-5" />} title="レシートプリンター（TM-T88VI）" />
@@ -168,10 +168,22 @@ function PrinterGuide() {
     </div>
     <p className="mt-2 text-sm leading-6 text-slate-700">USBで接続し、電源を入れます。ドライバーを導入し、Windowsの印刷設定で用紙幅を80mmに合わせます。</p>
     <div className="mt-3 space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant={setup ? "ghost" : "primary"} className="w-full sm:w-auto md:min-h-10" disabled={pending !== null} onClick={() => void perform("list")}>
-          <RefreshCw className={cn("size-4", pending === "list" && "animate-spin")} />{pending === "list" ? "確認中…" : "プリンターを探す"}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Button
+          type="button"
+          variant={hasPrinters ? "ghost" : "primary"}
+          className={cn("min-h-11 w-full justify-center gap-2.5 px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:w-auto",
+            hasPrinters ? "border-blue-200 text-blue-800 hover:bg-blue-50" : "shadow-sm")}
+          disabled={pending !== null}
+          aria-busy={searching}
+          onClick={() => void perform("list")}
+        >
+          <span aria-hidden className={cn("grid size-7 shrink-0 place-items-center rounded-lg", hasPrinters ? "bg-blue-50 text-blue-700" : "bg-white/15")}>
+            {searching ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <Search className="size-4" />}
+          </span>
+          {searching ? "プリンターを確認中…" : "プリンターを探す"}
         </Button>
+        {!setup ? <p className="text-xs leading-5 text-slate-600">Windowsに登録したプリンターを表示します。</p> : null}
         {setup?.selectedPrinter ? <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-slate-700"><span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800"><Check className="size-3.5" aria-hidden />設定済み</span><strong className="wrap-anywhere">{setup.selectedPrinter}</strong></p> : null}
       </div>
       {setup && setup.printers.length > 0 ? <div>
