@@ -50,7 +50,7 @@ export function PrintDashboard({ mode }: { mode: "parking" | "timeline" }) {
       <Link href="/settings/vehicles" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 shadow-sm"><ArrowLeft className="size-4" />設定へ戻る</Link>
       <button type="button" onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-bold text-white shadow-sm hover:bg-blue-700"><Printer className="size-4" />A4横で印刷</button>
     </div>
-    <article className="print-sheet mx-auto max-w-[1200px] overflow-hidden rounded-2xl bg-white p-5 shadow-sm">
+    <article data-print-mode={mode} className="print-sheet mx-auto max-w-[1200px] overflow-hidden rounded-2xl bg-white p-5 shadow-sm">
       <header className="mb-3 flex items-end justify-between border-b-2 border-slate-900 pb-2">
         <div><p className="text-[10px] font-bold tracking-widest text-slate-500">FleetFlow 緊急時確認用</p><h1 className="text-xl font-black">{title}</h1></div>
         <p className="text-sm font-bold">日付：　　　　年　　　月　　　日（　　）</p>
@@ -65,6 +65,15 @@ export function PrintDashboard({ mode }: { mode: "parking" | "timeline" }) {
         .no-print { display: none !important; }
         .print-shell { min-height: 0 !important; padding: 0 !important; background: white !important; }
         .print-sheet { width: 100% !important; max-width: none !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+        /* A4横の高さ210mmから上下の余白16mmと、ページ送りを防ぐ1mmを引く。 */
+        .print-sheet[data-print-mode="parking"] {
+          display: grid;
+          grid-template-rows: auto auto minmax(0, 1fr);
+          height: 193mm;
+          break-inside: avoid;
+        }
+        .parking-print-frame { container-type: size; }
+        .parking-print-map { width: min(100%, calc(100cqh * 950 / 525)); }
       }
     `}</style>
   </main>;
@@ -73,11 +82,13 @@ export function PrintDashboard({ mode }: { mode: "parking" | "timeline" }) {
 function ParkingPrint({ data }: { data: DashboardData }) {
   return <>
     <div className="mb-2 grid grid-cols-6 gap-x-3 gap-y-1 border border-slate-300 p-2 text-[7px] leading-tight"><b className="col-span-6 text-[8px]">登録車両一覧（配置図には車両名または車両番号を手書き）</b>{data.vehicles.map((vehicle) => <span key={vehicle.id} className="truncate"><strong>{vehicle.code}</strong> {vehicle.name}・{formatPlateShort(vehicle.plateNumber)}</span>)}</div>
-    <div className="relative mx-auto aspect-[950/525] w-full overflow-hidden border border-slate-300 bg-white">
-      <img src="/parking-layout.svg" alt="駐車場配置図" className="absolute inset-0 size-full" />
-      {data.spots.map((spot) => <div key={spot.id} className={`absolute overflow-hidden text-slate-600 ${isDashedSpot(spot) ? "border-[3px] border-dashed border-slate-300 bg-slate-50/90" : "border-2 border-slate-400 bg-white/90"}`} style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `${spot.width}%`, height: `${spot.height}%` }}>
-        <b className="absolute left-1 top-0.5 text-[7px] leading-none">{spot.code}{spot.role === "HOLDING" && !spot.label ? " 仮置き（実在なし）" : spotRoleTag(spot) ? ` ${spotRoleTag(spot)}` : ""}</b>
-      </div>)}
+    <div className="parking-print-frame">
+      <div className="parking-print-map relative mx-auto aspect-[950/525] w-full overflow-hidden border border-slate-300 bg-white">
+        <img src="/parking-layout.svg" alt="駐車場配置図" className="absolute inset-0 size-full" />
+        {data.spots.map((spot) => <div key={spot.id} className={`absolute overflow-hidden text-slate-600 ${isDashedSpot(spot) ? "border-[3px] border-dashed border-slate-300 bg-slate-50/90" : "border-2 border-slate-400 bg-white/90"}`} style={{ left: `${spot.x}%`, top: `${spot.y}%`, width: `${spot.width}%`, height: `${spot.height}%` }}>
+          <b className="absolute left-1 top-0.5 text-[7px] leading-none">{spot.code}{spot.role === "HOLDING" && !spot.label ? " 仮置き（実在なし）" : spotRoleTag(spot) ? ` ${spotRoleTag(spot)}` : ""}</b>
+        </div>)}
+      </div>
     </div>
   </>;
 }
