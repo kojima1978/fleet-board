@@ -25,19 +25,22 @@ const equippedIcon = renderToStaticMarkup(createElement(VehicleMapIcon, { vehicl
 assert.doesNotMatch(equippedIcon, /軽自動車|scale-80/, "普通車は縮めず軽マークも付けない");
 // 装備は車の絵に印を重ねず、文字のタグで示す。区画内では4つの置き場所を固定し、ない装備の場所は空けておく。
 // 縦向きは2行2列（上の行に ETC・ナビ）、横向きは上の帯に1行4列で並べる。
+const plainMarkup = (horizontal: boolean) => renderToStaticMarkup(vehicleTileContent(vehicle, horizontal));
 const equipmentSlots = (tile: string) => [...tile.matchAll(/<span (?:title="([^"]+)"|aria-hidden="true")[^>]*>(ETC|ナビ|バック|冬)<\/span>/g)].map((match) => match[1] ? match[2] : "");
 for (const horizontal of [false, true]) {
   const fullTile = renderToStaticMarkup(vehicleTileContent({ ...vehicle, hasEtc: true, hasNavigation: true, hasBackMonitor: true, hasWinterTires: true }, horizontal));
   assert.match(fullTile, /aria-label="装備：ETC、ナビ、バックモニター、冬タイヤ"/, "区画内の装備タグに正式な名前をまとめて付ける");
   assert.deepEqual(equipmentSlots(fullTile), ["ETC", "ナビ", "バック", "冬"], "ETC・ナビ・バック・冬の順に並べ、大事なETC・ナビを先頭の行に置く");
   assert.match(fullTile, /title="バックモニター"[^>]*bg-emerald-100[^>]*>バック</, "バックモニターは緑の「バック」タグにする");
-  assert.match(fullTile, /title="冬タイヤ"[^>]*>冬</, "スタッドレスタイヤは「冬」タグにする");
+  assert.match(fullTile, /title="冬タイヤ"[^>]*bg-blue-600 text-white[^>]*>冬</, "スタッドレスタイヤは目立つ青地に白文字の「冬」タグにする");
   if (horizontal) {
     assert.match(fullTile, /class="[^"]*grid-cols-\[repeat\(4,auto\)\][^"]* absolute right-0\.5 top-0\.5 [^"]*" aria-label="装備：/, "横向きの区画は装備タグを上の帯に1行4列で置き、車両名の幅を確保する");
     assert.match(fullTile, /\[\[data-move-mode\]_&amp;\]:invisible[^"]*" aria-label="装備：/, "位置変更モードでは右上の移動用のつまみと重ならないよう装備タグを隠す");
   } else assert.match(fullTile, /class="[^"]*grid-cols-\[auto_auto\][^"]*" aria-label="装備：/, "縦向きの区画は装備タグを2行2列で置く");
   const maintenanceTile = renderToStaticMarkup(vehicleTileContent({ ...vehicle, status: "MAINTENANCE", hasBackMonitor: true }, horizontal));
   assert.match(maintenanceTile, /整備中/, "整備中の車は区画内に整備中と出す");
+  assert.match(maintenanceTile, /lucide-wrench[^>]*aria-hidden="true"/, "整備中の車は文字の前に工具の印を付ける");
+  assert.doesNotMatch(plainMarkup(horizontal), /lucide-wrench/, "整備中でない車には工具の印を付けない");
   assert.doesNotMatch(maintenanceTile, /装備：/, "整備中の車は装備タグの代わりに整備中と出す");
   assert.doesNotMatch(fullTile, /lucide-camera|lucide-snowflake/, "車の絵にカメラや雪の印を重ねない");
   const plainTile = renderToStaticMarkup(vehicleTileContent(vehicle, horizontal));
@@ -72,9 +75,9 @@ for (const horizontal of [false, true]) {
 // 縦向きの区画は上下中央に寄せず上から順に置き、装備タグは下端にそろえる（装備や車両名の長さで高さがずれない）。
 {
   const verticalTile = renderToStaticMarkup(vehicleTileContent({ ...vehicle, hasEtc: true }, false));
-  assert.match(verticalTile, /^<span class="absolute inset-0 flex [^"]*flex-col[^"]*justify-evenly[^"]*@4xl:pt-4"/, "縦向きの区画は車の絵・文字・装備タグの3段を等しい間隔で置く");
+  assert.match(verticalTile, /^<span class="absolute inset-0 flex [^"]*flex-col[^"]*justify-evenly[^"]*@4xl:pt-4[^"]*"/, "縦向きの区画は車の絵・文字・装備タグの3段を等しい間隔で置く");
   assert.match(verticalTile, /<\/svg><\/span><span class="flex w-full [^"]*"><span class="grid w-fit/, "車両番号・車両名・ナンバーは車の絵と装備タグの間に1つの段として置く");
-  assert.match(verticalTile, /<\/small><\/span><span class="block h-\[15px\] @2xl:h-\[17px\]"><span class="[^"]*grid-cols-\[auto_auto\][^"]*" aria-label="装備：/, "装備タグは決まった高さの段で置く");
+  assert.match(verticalTile, /<\/small><\/span><span class="block h-\[15px\] @2xl:h-\[17px\][^"]*"><span class="[^"]*grid-cols-\[auto_auto\][^"]*" aria-label="装備：/, "装備タグは決まった高さの段で置く");
   for (const name of ["プリウス", "ヴォクシー", "確認用テスト車"]) assert.match(renderToStaticMarkup(vehicleTileContent({ ...vehicle, name }, false)).match(/<b class="([^"]*)"/)?.[1] ?? "", /@4xl:leading-\[13px\]/, "車両名の行の高さは名前の長さによらず一定にする");
 }
 const dedicatedEmpty = renderToStaticMarkup(createElement(EmptyParkingSpotLabel, { spot: { ...spot, role: "DEDICATED", dedicatedVehicleName: "サクラ" } }));

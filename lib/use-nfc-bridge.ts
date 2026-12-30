@@ -147,6 +147,14 @@ export function useNfcBridgeHealth(enabled = true) {
   return !enabled || mode === "personal" ? "idle" : status;
 }
 
+// 読取機器が使えないと分かったら、画面を閉じるまで手動の検索を出し続ける。
+// 再接続の確認中（connecting）や接続の回復で画面が行き来し、入力中の社員番号が消えるのを防ぐ。
+export function useReaderMissing(status: NfcBridgeStatus, initial = false) {
+  const [missing, setMissing] = useState(initial);
+  useEffect(() => { if (status === "offline" || status === "no-reader") setMissing(true); }, [status]);
+  return missing;
+}
+
 export function nfcBridgeStatusText(status: NfcBridgeStatus) {
   if (status === "ready") return "NFCリーダー接続済み";
   if (status === "no-reader") return "連携ソフトは起動中です。リーダーを接続してください";

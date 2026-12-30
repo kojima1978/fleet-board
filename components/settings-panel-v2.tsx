@@ -2008,7 +2008,7 @@ function EquipmentBadges({ vehicle, className }: { vehicle: Pick<Vehicle, "hasEt
       {vehicle.hasEtc ? <span className="whitespace-nowrap rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-black text-sky-700">ETC</span> : null}
       {vehicle.hasNavigation ? <span className="whitespace-nowrap rounded bg-violet-50 px-1.5 py-0.5 text-[9px] font-black text-violet-700">ナビ</span> : null}
       {vehicle.hasBackMonitor ? <span className="whitespace-nowrap rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-black text-emerald-700">バックモニター</span> : null}
-      {vehicle.hasWinterTires ? <span className="whitespace-nowrap rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-black text-slate-700">冬タイヤ</span> : null}
+      {vehicle.hasWinterTires ? <span className="whitespace-nowrap rounded bg-blue-600 px-1.5 py-0.5 text-[9px] font-black text-white">冬タイヤ</span> : null}
     </span>
   );
 }
