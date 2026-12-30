@@ -6,6 +6,20 @@ type FuelGuidanceSound = HTMLAudioElement | SpeechSynthesisUtterance;
 let fuelAudio: FuelGuidanceSound | null = null;
 let stopOperationSound: (() => void) | null = null;
 
+// 案内音声・効果音が始まったことをBGMへ知らせ、その間だけBGMを小さくする。
+const startListeners = new Set<() => void>();
+const notifyStart = () => startListeners.forEach((listener) => listener());
+export function onGuidanceSoundStart(listener: () => void) {
+  startListeners.add(listener);
+  return () => { startListeners.delete(listener); };
+}
+
+export function isGuidanceSoundActive() {
+  const speech = typeof window === "undefined" ? undefined : window.speechSynthesis;
+  const playing = (sound: FuelGuidanceSound | null) => !!sound && "pause" in sound && !sound.paused;
+  return !!stopOperationSound || playing(parkingAudio) || playing(fuelAudio) || !!speech?.speaking || !!speech?.pending;
+}
+
 function interruptOperationSound() {
   const stop = stopOperationSound;
   stopOperationSound = null;
@@ -17,6 +31,7 @@ export function beginOperationSound(stop: () => void) {
   if (parkingAudio || fuelAudio || speech?.speaking || speech?.pending) return false;
   interruptOperationSound();
   stopOperationSound = stop;
+  notifyStart();
   return true;
 }
 
@@ -35,6 +50,7 @@ export function beginParkingGuidance(audio: HTMLAudioElement | null) {
   if (parkingAudio !== audio) parkingAudio?.pause();
   parkingAudio = audio;
   cancelSpeech();
+  notifyStart();
   return true;
 }
 
@@ -57,6 +73,7 @@ export function beginFuelGuidance(audio: FuelGuidanceSound) {
   cancelSpeech();
   if (fuelAudio && fuelAudio !== audio && "pause" in fuelAudio) fuelAudio.pause();
   fuelAudio = audio;
+  notifyStart();
 }
 
 export function endFuelGuidance(audio: FuelGuidanceSound) {

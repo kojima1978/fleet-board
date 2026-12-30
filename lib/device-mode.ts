@@ -82,6 +82,28 @@ export const useNfcSoundEnabled = nfcSound.useValue;
 export const setNfcSoundEnabled = nfcSound.set;
 export const isNfcSoundEnabled = nfcSound.read;
 
+// BGMは音声・効果音とは別に、流したい端末だけでオンにする。
+const bgm = createDeviceSetting<boolean>(
+  "fleetflow.bgm",
+  (value) => value === "on",
+  (value) => value ? "on" : null,
+  false,
+);
+export const useBgmEnabled = bgm.useValue;
+export const setBgmEnabled = bgm.set;
+
+export const BGM_VOLUMES = [{ value: "small", label: "小" }, { value: "medium", label: "中" }, { value: "large", label: "大" }] as const;
+export type BgmVolume = (typeof BGM_VOLUMES)[number]["value"];
+
+const bgmVolume = createDeviceSetting<BgmVolume>(
+  "fleetflow.bgmVolume",
+  (value) => BGM_VOLUMES.find((item) => item.value === value)?.value ?? "medium",
+  (value) => value === "medium" ? null : value,
+  "medium",
+);
+export const useBgmVolume = bgmVolume.useValue;
+export const setBgmVolume = bgmVolume.set;
+
 // 長く操作がないとき、配置図の道路に車を走らせるか。
 const idleTraffic = createDeviceSetting<boolean>(
   "fleetflow.idleTraffic",

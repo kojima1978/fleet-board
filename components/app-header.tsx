@@ -3,9 +3,9 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, BookOpen, CarFront, Check, ChevronDown, ChevronUp, Clock3, Laptop, LayoutGrid, Nfc, QrCode, Settings, UserRound, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Archive, BookOpen, CarFront, Check, ChevronDown, ChevronUp, Clock3, Laptop, LayoutGrid, Music, Nfc, QrCode, Settings, UserRound, Users, Volume2, VolumeX, X } from "lucide-react";
 import type { NfcBridgeStatus, QrBridgeStatus } from "@/lib/use-nfc-bridge";
-import { isKioskDevice, setDeviceMode, setIdleTrafficEnabled, setNfcSoundEnabled, setUserTimeoutMinutes, useDeviceMode, useIdleTrafficEnabled, useNfcSoundEnabled, USER_TIMEOUT_CHOICES, useUserTimeoutMinutes, type DeviceMode } from "@/lib/device-mode";
+import { BGM_VOLUMES, isKioskDevice, setBgmEnabled, setBgmVolume, setDeviceMode, setIdleTrafficEnabled, setNfcSoundEnabled, setUserTimeoutMinutes, useBgmEnabled, useBgmVolume, useDeviceMode, useIdleTrafficEnabled, useNfcSoundEnabled, USER_TIMEOUT_CHOICES, useUserTimeoutMinutes, type DeviceMode } from "@/lib/device-mode";
 import { playNfcSound } from "@/lib/nfc-sound";
 import { receiptPrinterDetails, useReceiptPrinterStatus } from "@/lib/receipt-printer";
 import { cn } from "./ui";
@@ -113,6 +113,8 @@ export function HeaderDeviceMode({ nfcStatus }: { nfcStatus: NfcBridgeStatus }) 
   const kiosk = isKioskDevice(mode, nfcStatus);
   const timeoutMinutes = useUserTimeoutMinutes();
   const soundEnabled = useNfcSoundEnabled();
+  const bgmEnabled = useBgmEnabled();
+  const bgmVolume = useBgmVolume();
   const idleTrafficEnabled = useIdleTrafficEnabled();
 
   useEffect(() => {
@@ -160,6 +162,7 @@ export function HeaderDeviceMode({ nfcStatus }: { nfcStatus: NfcBridgeStatus }) 
         <div className="mt-1 space-y-2 border-t border-slate-100 px-2 pb-1 pt-2.5">
           {kiosk ? <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-600">自動解除まで</span><div role="radiogroup" aria-label="操作がないとき利用者を自動で解除するまでの時間" className="flex rounded-lg bg-slate-100 p-0.5">{USER_TIMEOUT_CHOICES.map((minutes) => <button key={minutes} type="button" role="radio" aria-checked={minutes === timeoutMinutes} onClick={() => setUserTimeoutMinutes(minutes)} className={cn("min-h-8 rounded-md px-2.5 text-xs font-bold transition", minutes === timeoutMinutes ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700")}>{minutes}分</button>)}</div></div> : null}
           <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-600">音声・効果音</span><button type="button" role="switch" aria-checked={soundEnabled} aria-label="音声案内と操作の効果音" onClick={() => { setNfcSoundEnabled(!soundEnabled); if (!soundEnabled) playNfcSound("complete"); }} className={cn("flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition", soundEnabled ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-slate-100 text-slate-500 hover:text-slate-700")}>{soundEnabled ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}{soundEnabled ? "オン" : "オフ"}</button></div>
+          <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-600">BGM</span><div className="flex items-center gap-2">{bgmEnabled ? <div role="radiogroup" aria-label="BGMの音量" className="flex rounded-lg bg-slate-100 p-0.5">{BGM_VOLUMES.map((item) => <button key={item.value} type="button" role="radio" aria-checked={item.value === bgmVolume} onClick={() => setBgmVolume(item.value)} className={cn("min-h-8 rounded-md px-2.5 text-xs font-bold transition", item.value === bgmVolume ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-700")}>{item.label}</button>)}</div> : null}<button type="button" role="switch" aria-checked={bgmEnabled} aria-label="BGM" onClick={() => setBgmEnabled(!bgmEnabled)} className={cn("flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition", bgmEnabled ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-slate-100 text-slate-500 hover:text-slate-700")}><Music className="size-3.5" />{bgmEnabled ? "オン" : "オフ"}</button></div></div>
           <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-600">待機中の演出</span><button type="button" role="switch" aria-checked={idleTrafficEnabled} aria-label="1時間操作がないとき配置図の道路に車を走らせる" title="1時間操作がないと、配置図の道路に車が走ります" onClick={() => setIdleTrafficEnabled(!idleTrafficEnabled)} className={cn("flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition", idleTrafficEnabled ? "bg-blue-50 text-blue-700 hover:bg-blue-100" : "bg-slate-100 text-slate-500 hover:text-slate-700")}><CarFront className="size-3.5" />{idleTrafficEnabled ? "オン" : "オフ"}</button></div>
         </div>
       </>}
